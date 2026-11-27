@@ -11,3 +11,7 @@ __pycache__/
 
 module2/chroma_db/
 module2/chroma_db_rebuilt/
+
+*.csv
+
+*.csv

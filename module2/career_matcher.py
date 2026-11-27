@@ -69,11 +69,13 @@ TRAINING_TITLE_PATTERN = re.compile(
     r")\b"
 )
 
+
 def get_value(item, key, default=None):
     if isinstance(item, dict):
         return item.get(key, default)
 
     return getattr(item, key, default)
+
 
 def to_numpy(values):
     if values is None:
@@ -89,6 +91,7 @@ def to_numpy(values):
 
     return result
 
+
 def normalize_text(value):
     if not isinstance(value, str):
         return ""
@@ -101,6 +104,7 @@ def normalize_text(value):
 
     return re.sub(r"\s+", " ", value).strip()
 
+
 def normalize_skill_name(value):
     if not isinstance(value, str) or not value.strip():
         return ""
@@ -108,6 +112,23 @@ def normalize_skill_name(value):
     normalized = normalize_skill(value.strip())
 
     return normalize_text(normalized or value)
+
+
+def is_generic_skill(skill):
+    raw_key = normalize_text(skill)
+    skill_key = normalize_skill_name(skill)
+    return (
+        raw_key in GENERIC_SKILL_PHRASES
+        or skill_key in GENERIC_SKILL_PHRASES
+    )
+
+
+def effective_skill_weight(skill, base_weight):
+    if is_generic_skill(skill):
+        return base_weight * GENERIC_SKILL_WEIGHT
+
+    return base_weight
+
 
 def clean_texts(values):
     result = []
@@ -126,6 +147,7 @@ def clean_texts(values):
 
     return result
 
+
 def contains_phrase(text, phrase):
     text = normalize_text(text)
     phrase = normalize_text(phrase)
@@ -139,6 +161,7 @@ def contains_phrase(text, phrase):
             text,
         )
     )
+
 
 def get_skill_name_and_weight(skill):
     if isinstance(skill, str):
@@ -156,6 +179,7 @@ def get_skill_name_and_weight(skill):
         weight = 1
 
     return name.strip(), weight
+
 
 def get_project_text(project):
     parts = [
@@ -177,6 +201,7 @@ def get_project_text(project):
         if isinstance(value, str) and value.strip()
     )
 
+
 def get_education_text(item):
     return " ".join(
         value.strip()
@@ -186,6 +211,7 @@ def get_education_text(item):
         )
         if isinstance(value, str) and value.strip()
     )
+
 
 def get_experience_text(item):
     parts = [
@@ -208,6 +234,7 @@ def get_experience_text(item):
 
     return " ".join(texts)
 
+
 def is_training_experience(item):
     title = normalize_text(
         get_value(item, "job_title", "")
@@ -216,6 +243,7 @@ def is_training_experience(item):
     # Internships are kept as experience.
     # Only clearly training-related titles are moved to knowledge.
     return bool(TRAINING_TITLE_PATTERN.search(title))
+
 
 def get_course_text(item):
     return " ".join(
@@ -228,6 +256,7 @@ def get_course_text(item):
         if isinstance(value, str) and value.strip()
     )
 
+
 def get_certification_text(item):
     return " ".join(
         value.strip()
@@ -238,8 +267,8 @@ def get_certification_text(item):
         if isinstance(value, str) and value.strip()
     )
 
-def prepare_user_embeddings(user):
 
+def prepare_user_embeddings(user):
     skills = clean_texts(
         get_value(user, "skills", []) or []
     )
@@ -273,15 +302,13 @@ def prepare_user_embeddings(user):
             get_value(item, "job_title", "")
         )
 
+        # Activities remain separate from professional experience and training.
+        if ACTIVITY_TITLE_PATTERN.search(title):
+            continue
+
         if is_training_experience(item):
             training.append(text)
-
         else:
-            # Activities remain separate from professional experience.
-            # They are not used as professional experience evidence.
-            if ACTIVITY_TITLE_PATTERN.search(title):
-                continue
-
             experience.append(text)
 
     courses = clean_texts([
@@ -306,17 +333,12 @@ def prepare_user_embeddings(user):
 
     sections = {
         "skills": skills,
-
         "projects": projects,
-
         "knowledge": clean_texts(
             training + courses + certifications
         ),
-
         "experience": clean_texts(experience),
-
         "education": education,
-
         "career_direction": clean_texts([
             professional_summary
         ]),
@@ -325,10 +347,8 @@ def prepare_user_embeddings(user):
     expanded = {}
 
     for section, texts in sections.items():
-
         if section == "skills":
             expanded[section] = texts
-
         else:
             expanded[section] = clean_texts([
                 sentence
@@ -349,7 +369,6 @@ def prepare_user_embeddings(user):
     )
 
     if all_vectors is not None:
-
         if all_vectors.ndim != 2:
             raise ValueError(
                 "User embeddings must be two-dimensional."
@@ -364,7 +383,6 @@ def prepare_user_embeddings(user):
     position = 0
 
     for section, texts in expanded.items():
-
         count = len(texts)
 
         vectors[section] = (
@@ -380,8 +398,8 @@ def prepare_user_embeddings(user):
         "vectors": vectors,
     }
 
-def cosine_matrix(left, right):
 
+def cosine_matrix(left, right):
     left = to_numpy(left)
     right = to_numpy(right)
 
@@ -439,6 +457,9 @@ def cosine_matrix(left, right):
 
 
 def soft_similarity(similarity):
+    if SEMANTIC_HIGH <= SEMANTIC_LOW:
+        return 1.0 if similarity >= SEMANTIC_HIGH else 0.0
+
     return float(
         np.clip(
             (similarity - SEMANTIC_LOW)
@@ -448,8 +469,8 @@ def soft_similarity(similarity):
         )
     )
 
-def get_aligned_career_vectors(career_index, category):
 
+def get_aligned_career_vectors(career_index, category):
     documents, vectors = get_career_field_embeddings(
         career_index,
         category,
@@ -474,14 +495,13 @@ def get_aligned_career_vectors(career_index, category):
 
     return documents, vectors
 
-def build_skill_evidence(user_embeddings):
 
+def build_skill_evidence(user_embeddings):
     texts = []
     vectors = []
     thresholds = []
 
     for section, threshold in SKILL_THRESHOLDS.items():
-
         section_texts = (
             user_embeddings["texts"].get(section) or []
         )
@@ -525,6 +545,7 @@ def build_skill_evidence(user_embeddings):
         ),
     )
 
+
 def match_skill_group(
     career_skills,
     career_vectors,
@@ -534,13 +555,17 @@ def match_skill_group(
     exact_skill_keys,
     debug_label=None,
 ):
-
     if not career_skills:
         return None, [], []
 
+    weighted_skills = [
+        (skill, effective_skill_weight(skill, weight))
+        for skill, weight in career_skills
+    ]
+
     total_weight = sum(
         weight
-        for _, weight in career_skills
+        for _, weight in weighted_skills
     )
 
     if total_weight <= 0:
@@ -565,17 +590,15 @@ def match_skill_group(
             evidence_vectors,
         )
 
-    for row_index, (skill, weight) in enumerate(
-        career_skills
+    for row_index, ((skill, _), (_, eff_weight)) in enumerate(
+        zip(career_skills, weighted_skills)
     ):
-
         normalized_skill = normalize_skill_name(skill)
 
         # Exact matching must work even without embeddings.
-        if normalized_skill in exact_skill_keys:
-
+        if normalized_skill and normalized_skill in exact_skill_keys:
             matched.append(skill)
-            earned_weight += weight
+            earned_weight += eff_weight
             continue
 
         # No semantic evidence available.
@@ -623,7 +646,7 @@ def match_skill_group(
         matched.append(skill)
 
         earned_weight += (
-            weight * semantic_score
+            eff_weight * semantic_score
         )
 
         if debug_label:
@@ -638,7 +661,8 @@ def match_skill_group(
         earned_weight / total_weight
     )
 
-    return score, matched, missing
+    return float(np.clip(score, 0.0, 1.0)), matched, missing
+
 
 def score_skill_category(
     career_skills,
@@ -649,7 +673,6 @@ def score_skill_category(
     exact_skill_keys,
     debug_label=None,
 ):
-
     if not career_skills:
         return None, [], []
 
@@ -666,40 +689,18 @@ def score_skill_category(
     if score is None:
         return None, matched, missing
 
-    generic_weight = sum(
-        weight
-        for skill, weight in career_skills
-        if normalize_text(skill) in GENERIC_SKILL_PHRASES
-    )
-
-    total_weight = sum(
-        weight
-        for _, weight in career_skills
-    )
-
-    if total_weight > 0:
-
-        generic_ratio = (
-            generic_weight / total_weight
-        )
-
-        score *= (
-            1 - generic_ratio
-            * (1 - GENERIC_SKILL_WEIGHT)
-        )
-
     return (
         float(np.clip(score, 0.0, 1.0)),
         matched,
         missing,
     )
 
+
 def check_alignment(
     career,
     career_index,
     required_docs,
 ):
-
     if not ALIGNMENT_DEBUG:
         return
 
@@ -735,12 +736,12 @@ def check_alignment(
             f"overlap={len(expected & stored)}/{len(stored)}"
         )
 
+
 def get_skill_score(
     user_embeddings,
     career,
     career_index,
 ):
-
     required_docs, required_vectors = (
         get_aligned_career_vectors(
             career_index,
@@ -777,7 +778,6 @@ def get_skill_score(
     for item in (
         get_value(career, "required_skills", []) or []
     ):
-
         name, weight = get_skill_name_and_weight(item)
 
         normalized = normalize_skill_name(name)
@@ -807,7 +807,7 @@ def get_skill_score(
     exact_skill_keys = {
         normalize_skill_name(skill)
         for skill in (
-            user_embeddings["texts"]["skills"]
+            user_embeddings["texts"].get("skills") or []
         )
     }
 
@@ -873,13 +873,13 @@ def get_skill_score(
         missing_optional,
     )
 
+
 def score_keywords(
     category,
     user_texts,
     user_vectors,
     career_index,
 ):
-
     keywords, keyword_vectors = (
         get_aligned_career_vectors(
             career_index,
@@ -906,7 +906,6 @@ def score_keywords(
     scores = []
 
     for index, keyword in enumerate(keywords):
-
         # Exact phrase evidence.
         if any(
             contains_phrase(text, keyword)
@@ -942,7 +941,6 @@ def score_keywords(
             )
 
     if category == "career_direction_keyword":
-
         scores = sorted(
             scores,
             reverse=True,
@@ -959,13 +957,13 @@ def score_keywords(
         )
     )
 
+
 def get_category_score(
     user_embeddings,
     career_index,
     category,
     section,
 ):
-
     return score_keywords(
         category,
         user_embeddings["texts"].get(section) or [],
@@ -978,7 +976,6 @@ def get_title_score(
     user_embeddings,
     career,
 ):
-
     title = get_value(
         career,
         "title",
@@ -992,10 +989,11 @@ def get_title_score(
         any(
             contains_phrase(text, title)
             for text in (
-                user_embeddings["texts"]["career_direction"]
+                user_embeddings["texts"].get("career_direction") or []
             )
         )
     )
+
 
 def calculate_match(
     user,
@@ -1003,7 +1001,6 @@ def calculate_match(
     career_index,
     user_embeddings=None,
 ):
-
     if user_embeddings is None:
         user_embeddings = prepare_user_embeddings(user)
 
@@ -1079,7 +1076,6 @@ def calculate_match(
         match_percentage = 0.0
 
     else:
-
         active_weight = sum(
             WEIGHTS[name]
             for name in active_categories
@@ -1112,18 +1108,14 @@ def calculate_match(
     return CareerMatchResult(
         career_id=get_value(career, "career_id"),
         title=get_value(career, "title", ""),
-
         match_percentage=round(
             match_percentage,
             2,
         ),
-
         matched_required_skills=matched_required,
         missing_required_skills=missing_required,
-
         matched_optional_skills=matched_optional,
         missing_optional_skills=missing_optional,
-
         skills_score=as_percent(skills_score),
         knowledge_score=as_percent(knowledge_score),
         projects_score=as_percent(projects_score),
@@ -1132,11 +1124,8 @@ def calculate_match(
         career_direction_score=as_percent(
             career_direction_score
         ),
-
         title_score=as_percent(title_score),
-
         courses_score=0.0,
         certifications_score=0.0,
-
         explanation=explanation,
     )
