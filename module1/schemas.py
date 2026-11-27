@@ -37,13 +37,18 @@ class CertificationItem(BaseModel):
     name: str | None = None
     issuer: str | None = None
     issue_date: str | None = None
+    duration: str | None = None
+    score: str | None = None
+    topics: list[str] = Field(default_factory=list)
 
 
 class CourseTrainingItem(BaseModel):
     name: str | None = None
     provider: str | None = None
     date: str | None = None
-
+    duration: str | None = None
+    score: str | None = None
+    topics: list[str] = Field(default_factory=list)
 
 class VolunteerItem(BaseModel):
     role: str | None = None

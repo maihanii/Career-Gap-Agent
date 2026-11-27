@@ -1,327 +1,1142 @@
-
-"""Calculate career match scores using CV evidence."""
-
 import re
-
-from module2.schemas import UserSkills, CareerSchema, CareerMatchResult
-from module2.skill_normalizer import normalize_skill
-
+import numpy as np
+from module1.skill_normalizer import normalize_skill
+from module2.schemas import CareerMatchResult
+from module2.semantic_matcher import encode_texts, split_into_sentences
+from module2.career_vector_store import get_career_field_embeddings
 
 WEIGHTS = {
-    "skills": 0.45,
-    "projects": 0.20,
-    "education": 0.15,
-    "experience": 0.15,
-    "career_direction": 0.05
+    "skills": 0.36,
+    "projects": 0.26,
+    "knowledge": 0.11,
+    "experience": 0.09,
+    "education": 0.06,
+    "career_direction": 0.12,
 }
 
-# Number of relevant projects or experiences
-# considered sufficient for a full evidence score.
-MAX_EVIDENCE_ITEMS = 2
+REQUIRED_WEIGHT = 0.80
+OPTIONAL_WEIGHT = 0.20
 
+SEMANTIC_LOW = 0.45
+SEMANTIC_HIGH = 0.75
 
-def contains_phrase(text: str, phrase: str) -> bool:
-    """Check whether a complete phrase exists in text."""
+SKILL_THRESHOLDS = {
+    "skills": 0.72,
+    "projects": 0.63,
+    "knowledge": 0.65,
+    "experience": 0.65,
+}
+
+GENERIC_SKILL_WEIGHT = 0.25
+CAREER_DIRECTION_TOP_N = 3
+
+ALIGNMENT_DEBUG = True
+
+EVIDENCE_DEBUG_CAREERS = {
+    "market research analyst",
+    "predictive maintenance expert",
+    "data scientist",
+}
+
+GENERIC_SKILL_PHRASES = {
+    "create solutions to problems",
+    "use communication techniques",
+    "work in teams",
+    "work in textile manufacturing teams",
+    "cooperate with colleagues",
+    "communicate by telephone",
+    "apply strategic thinking",
+    "perform multiple tasks at the same time",
+    "manage time",
+    "solve problems",
+}
+
+ACTIVITY_TITLE_PATTERN = re.compile(
+    r"\b("
+    r"volunteer|volunteering|"
+    r"student activity|student member|"
+    r"club member|team member|"
+    r"participant|participation|"
+    r"pr team|marketing team|"
+    r"gdg|icpc"
+    r")\b"
+)
+
+TRAINING_TITLE_PATTERN = re.compile(
+    r"\b("
+    r"course|training|track|"
+    r"bootcamp|trainee"
+    r")\b"
+)
+
+def get_value(item, key, default=None):
+    if isinstance(item, dict):
+        return item.get(key, default)
+
+    return getattr(item, key, default)
+
+def to_numpy(values):
+    if values is None:
+        return None
+
+    if hasattr(values, "detach"):
+        values = values.detach().float().cpu().numpy()
+
+    result = np.asarray(values, dtype=np.float32)
+
+    if not np.all(np.isfinite(result)):
+        raise ValueError("Embeddings contain NaN or infinite values.")
+
+    return result
+
+def normalize_text(value):
+    if not isinstance(value, str):
+        return ""
+
+    value = value.casefold().strip()
+
+    # Normalize punctuation and different separators.
+    value = re.sub(r"[_\-–—/\\]+", " ", value)
+    value = re.sub(r"[^\w\s]", " ", value)
+
+    return re.sub(r"\s+", " ", value).strip()
+
+def normalize_skill_name(value):
+    if not isinstance(value, str) or not value.strip():
+        return ""
+
+    normalized = normalize_skill(value.strip())
+
+    return normalize_text(normalized or value)
+
+def clean_texts(values):
+    result = []
+    seen = set()
+
+    for value in values:
+        if not isinstance(value, str):
+            continue
+
+        value = re.sub(r"\s+", " ", value).strip()
+        key = normalize_text(value)
+
+        if value and key and key not in seen:
+            result.append(value)
+            seen.add(key)
+
+    return result
+
+def contains_phrase(text, phrase):
+    text = normalize_text(text)
+    phrase = normalize_text(phrase)
 
     if not text or not phrase:
         return False
 
-    pattern = (
-        r"(?<![a-zA-Z0-9])"
-        + re.escape(phrase.casefold())
-        + r"(?![a-zA-Z0-9])"
-    )
-
-    return re.search(pattern, text.casefold()) is not None
-
-
-def collect_text(data) -> str:
-    """Convert nested CV data into searchable text."""
-
-    if data is None:
-        return ""
-
-    if isinstance(data, str):
-        return data
-
-    if isinstance(data, dict):
-        return " ".join(
-            collect_text(value)
-            for value in data.values()
+    return bool(
+        re.search(
+            rf"(?<!\w){re.escape(phrase)}(?!\w)",
+            text,
         )
+    )
 
-    if isinstance(data, (list, tuple)):
-        return " ".join(
-            collect_text(item)
-            for item in data
+def get_skill_name_and_weight(skill):
+    if isinstance(skill, str):
+        return skill.strip(), 1
+
+    name = get_value(skill, "name", "")
+    weight = get_value(skill, "weight", 1)
+
+    if not isinstance(name, str):
+        return "", 1
+
+    try:
+        weight = max(1, min(5, int(weight)))
+    except (TypeError, ValueError):
+        weight = 1
+
+    return name.strip(), weight
+
+def get_project_text(project):
+    parts = [
+        get_value(project, "name", ""),
+        get_value(project, "description", ""),
+    ]
+
+    technologies = get_value(project, "technologies", []) or []
+
+    if isinstance(technologies, str):
+        parts.append(technologies)
+
+    elif isinstance(technologies, (list, tuple, set)):
+        parts.extend(technologies)
+
+    return " ".join(
+        value.strip()
+        for value in parts
+        if isinstance(value, str) and value.strip()
+    )
+
+def get_education_text(item):
+    return " ".join(
+        value.strip()
+        for value in (
+            get_value(item, "degree", ""),
+            get_value(item, "field_of_study", ""),
         )
-
-    return str(data)
-
-
-def get_skill_score(user: UserSkills, career: CareerSchema):
-    """Calculate weighted required-skill coverage."""
-
-    user_skills = {
-        normalize_skill(skill).casefold()
-        for skill in user.skills
-        if normalize_skill(skill)
-    }
-
-    total_weight = sum(
-        skill.weight for skill in career.required_skills
+        if isinstance(value, str) and value.strip()
     )
 
-    matched_weight = 0
-    matched_required = []
-    missing_required = []
+def get_experience_text(item):
+    parts = [
+        get_value(item, "job_title", ""),
+        get_value(item, "responsibilities", []),
+    ]
 
-    for required_skill in career.required_skills:
+    texts = []
 
-        skill_name = normalize_skill(required_skill.name)
+    for part in parts:
+        if isinstance(part, str):
+            texts.append(part)
 
-        if skill_name.casefold() in user_skills:
-            matched_weight += required_skill.weight
-            matched_required.append(required_skill.name)
-        else:
-            missing_required.append(required_skill.name)
+        elif isinstance(part, (list, tuple)):
+            texts.extend(
+                value
+                for value in part
+                if isinstance(value, str)
+            )
 
-    skills_score = (
-        (matched_weight / total_weight) * 100
-        if total_weight > 0 else 0
+    return " ".join(texts)
+
+def is_training_experience(item):
+    title = normalize_text(
+        get_value(item, "job_title", "")
     )
 
-    matched_optional = []
+    # Internships are kept as experience.
+    # Only clearly training-related titles are moved to knowledge.
+    return bool(TRAINING_TITLE_PATTERN.search(title))
 
-    for optional_skill in career.optional_skills:
-
-        normalized = normalize_skill(optional_skill)
-
-        if normalized.casefold() in user_skills:
-            matched_optional.append(optional_skill)
-
-    return (
-        round(skills_score, 2),
-        matched_required,
-        missing_required,
-        matched_optional
+def get_course_text(item):
+    return " ".join(
+        value.strip()
+        for value in (
+            get_value(item, "name", ""),
+            get_value(item, "description", ""),
+            get_value(item, "issuer", ""),
+        )
+        if isinstance(value, str) and value.strip()
     )
 
+def get_certification_text(item):
+    return " ".join(
+        value.strip()
+        for value in (
+            get_value(item, "name", ""),
+            get_value(item, "issuer", ""),
+        )
+        if isinstance(value, str) and value.strip()
+    )
 
-def get_evidence_score(items: list, keywords: list[str]):
-    """
-    Score individual projects or experience entries.
+def prepare_user_embeddings(user):
 
-    Each entry gets a relevance score based on its matching
-    career-specific keywords.
+    skills = clean_texts(
+        get_value(user, "skills", []) or []
+    )
 
-    The two strongest entries determine the final score.
-    Unrelated entries do not reduce the score.
-    """
+    projects = clean_texts([
+        get_project_text(item)
+        for item in (
+            get_value(user, "projects", []) or []
+        )
+    ])
 
-    if not items or not keywords:
-        return 0.0, 0, len(items)
+    education = clean_texts([
+        get_education_text(item)
+        for item in (
+            get_value(user, "education", []) or []
+        )
+    ])
 
-    entry_scores = []
+    experience = []
+    training = []
 
-    # Three distinct keyword matches are enough
-    # to give one entry a full relevance score.
-    keyword_threshold = min(3, len(keywords))
+    for item in (
+        get_value(user, "experience", []) or []
+    ):
+        text = get_experience_text(item)
 
-    for item in items:
-
-        item_text = collect_text(item)
-
-        matched_keywords = [
-            keyword
-            for keyword in keywords
-            if contains_phrase(item_text, keyword)
-        ]
-
-        if not matched_keywords:
+        if not text.strip():
             continue
 
-        entry_score = min(
-            len(matched_keywords) / keyword_threshold,
-            1.0
-        ) * 100
+        title = normalize_text(
+            get_value(item, "job_title", "")
+        )
 
-        entry_scores.append(entry_score)
+        if is_training_experience(item):
+            training.append(text)
 
-    entry_scores.sort(reverse=True)
+        else:
+            # Activities remain separate from professional experience.
+            # They are not used as professional experience evidence.
+            if ACTIVITY_TITLE_PATTERN.search(title):
+                continue
 
-    # Keep the strongest two pieces of evidence.
-    strongest_scores = entry_scores[:MAX_EVIDENCE_ITEMS]
+            experience.append(text)
 
-    # Divide by the maximum possible number of evidence items.
-    score = sum(strongest_scores) / MAX_EVIDENCE_ITEMS
+    courses = clean_texts([
+        get_course_text(item)
+        for item in (
+            get_value(user, "courses_and_trainings", []) or []
+        )
+    ])
+
+    certifications = clean_texts([
+        get_certification_text(item)
+        for item in (
+            get_value(user, "certifications", []) or []
+        )
+    ])
+
+    professional_summary = get_value(
+        user,
+        "professional_summary",
+        "",
+    )
+
+    sections = {
+        "skills": skills,
+
+        "projects": projects,
+
+        "knowledge": clean_texts(
+            training + courses + certifications
+        ),
+
+        "experience": clean_texts(experience),
+
+        "education": education,
+
+        "career_direction": clean_texts([
+            professional_summary
+        ]),
+    }
+
+    expanded = {}
+
+    for section, texts in sections.items():
+
+        if section == "skills":
+            expanded[section] = texts
+
+        else:
+            expanded[section] = clean_texts([
+                sentence
+                for text in texts
+                for sentence in split_into_sentences(text)
+            ])
+
+    all_texts = [
+        text
+        for texts in expanded.values()
+        for text in texts
+    ]
+
+    all_vectors = (
+        to_numpy(encode_texts(all_texts))
+        if all_texts
+        else None
+    )
+
+    if all_vectors is not None:
+
+        if all_vectors.ndim != 2:
+            raise ValueError(
+                "User embeddings must be two-dimensional."
+            )
+
+        if len(all_vectors) != len(all_texts):
+            raise ValueError(
+                "User texts and embeddings are not aligned."
+            )
+
+    vectors = {}
+    position = 0
+
+    for section, texts in expanded.items():
+
+        count = len(texts)
+
+        vectors[section] = (
+            all_vectors[position:position + count]
+            if count and all_vectors is not None
+            else None
+        )
+
+        position += count
+
+    return {
+        "texts": expanded,
+        "vectors": vectors,
+    }
+
+def cosine_matrix(left, right):
+
+    left = to_numpy(left)
+    right = to_numpy(right)
+
+    if left is None or right is None:
+        return None
+
+    if left.size == 0 or right.size == 0:
+        return None
+
+    if left.ndim != 2 or right.ndim != 2:
+        raise ValueError(
+            "Embeddings must be two-dimensional."
+        )
+
+    if left.shape[1] != right.shape[1]:
+        raise ValueError(
+            "Embedding dimensions do not match."
+        )
+
+    left_norms = np.linalg.norm(
+        left,
+        axis=1,
+        keepdims=True,
+    )
+
+    right_norms = np.linalg.norm(
+        right,
+        axis=1,
+        keepdims=True,
+    )
+
+    left_normalized = np.divide(
+        left,
+        left_norms,
+        out=np.zeros_like(left),
+        where=left_norms > 0,
+    )
+
+    right_normalized = np.divide(
+        right,
+        right_norms,
+        out=np.zeros_like(right),
+        where=right_norms > 0,
+    )
+
+    similarities = (
+        left_normalized @ right_normalized.T
+    )
+
+    return np.clip(
+        similarities,
+        -1.0,
+        1.0,
+    )
+
+
+def soft_similarity(similarity):
+    return float(
+        np.clip(
+            (similarity - SEMANTIC_LOW)
+            / (SEMANTIC_HIGH - SEMANTIC_LOW),
+            0.0,
+            1.0,
+        )
+    )
+
+def get_aligned_career_vectors(career_index, category):
+
+    documents, vectors = get_career_field_embeddings(
+        career_index,
+        category,
+    )
+
+    documents = list(documents or [])
+
+    if not documents:
+        return [], None
+
+    vectors = to_numpy(vectors)
+
+    if vectors is None or vectors.ndim != 2:
+        raise ValueError(
+            f"Invalid embeddings for category: {category}"
+        )
+
+    if len(documents) != len(vectors):
+        raise ValueError(
+            f"Documents and embeddings do not match: {category}"
+        )
+
+    return documents, vectors
+
+def build_skill_evidence(user_embeddings):
+
+    texts = []
+    vectors = []
+    thresholds = []
+
+    for section, threshold in SKILL_THRESHOLDS.items():
+
+        section_texts = (
+            user_embeddings["texts"].get(section) or []
+        )
+
+        section_vectors = (
+            user_embeddings["vectors"].get(section)
+        )
+
+        if (
+            section_vectors is None
+            or not section_texts
+        ):
+            continue
+
+        section_vectors = to_numpy(section_vectors)
+
+        if (
+            section_vectors.ndim != 2
+            or len(section_vectors) != len(section_texts)
+        ):
+            raise ValueError(
+                f"Invalid user evidence alignment: {section}"
+            )
+
+        texts.extend(section_texts)
+        vectors.append(section_vectors)
+
+        thresholds.extend(
+            [threshold] * len(section_texts)
+        )
+
+    if not vectors:
+        return [], None, None
 
     return (
-        round(score, 2),
-        len(entry_scores),
-        len(items)
+        texts,
+        np.vstack(vectors),
+        np.asarray(
+            thresholds,
+            dtype=np.float32,
+        ),
     )
 
+def match_skill_group(
+    career_skills,
+    career_vectors,
+    evidence_texts,
+    evidence_vectors,
+    evidence_thresholds,
+    exact_skill_keys,
+    debug_label=None,
+):
 
-def get_education_score(
-    education: list,
-    relevant_fields: list[str]
-) -> float:
-    """Evaluate education relevance to a career."""
+    if not career_skills:
+        return None, [], []
 
-    if not education or not relevant_fields:
+    total_weight = sum(
+        weight
+        for _, weight in career_skills
+    )
+
+    if total_weight <= 0:
+        return 0.0, [], [
+            skill for skill, _ in career_skills
+        ]
+
+    matched = []
+    missing = []
+    earned_weight = 0.0
+
+    # Calculate semantic similarities only when possible.
+    similarities = None
+
+    if (
+        evidence_texts
+        and evidence_vectors is not None
+        and career_vectors is not None
+    ):
+        similarities = cosine_matrix(
+            career_vectors,
+            evidence_vectors,
+        )
+
+    for row_index, (skill, weight) in enumerate(
+        career_skills
+    ):
+
+        normalized_skill = normalize_skill_name(skill)
+
+        # Exact matching must work even without embeddings.
+        if normalized_skill in exact_skill_keys:
+
+            matched.append(skill)
+            earned_weight += weight
+            continue
+
+        # No semantic evidence available.
+        if (
+            similarities is None
+            or row_index >= len(similarities)
+        ):
+            missing.append(skill)
+            continue
+
+        row = similarities[row_index]
+
+        passing = (
+            row >= evidence_thresholds
+        )
+
+        if not passing.any():
+            missing.append(skill)
+            continue
+
+        masked = np.where(
+            passing,
+            row,
+            -1.0,
+        )
+
+        best_index = int(masked.argmax())
+
+        best_similarity = float(
+            masked[best_index]
+        )
+
+        if best_similarity < 0:
+            missing.append(skill)
+            continue
+
+        semantic_score = soft_similarity(
+            best_similarity
+        )
+
+        if semantic_score <= 0:
+            missing.append(skill)
+            continue
+
+        matched.append(skill)
+
+        earned_weight += (
+            weight * semantic_score
+        )
+
+        if debug_label:
+            print(
+                f"[EVIDENCE] {debug_label} | "
+                f"{best_similarity:.3f} | "
+                f"{skill!r} <- "
+                f"{evidence_texts[best_index]!r}"
+            )
+
+    score = (
+        earned_weight / total_weight
+    )
+
+    return score, matched, missing
+
+def score_skill_category(
+    career_skills,
+    career_vectors,
+    evidence_texts,
+    evidence_vectors,
+    evidence_thresholds,
+    exact_skill_keys,
+    debug_label=None,
+):
+
+    if not career_skills:
+        return None, [], []
+
+    score, matched, missing = match_skill_group(
+        career_skills,
+        career_vectors,
+        evidence_texts,
+        evidence_vectors,
+        evidence_thresholds,
+        exact_skill_keys,
+        debug_label,
+    )
+
+    if score is None:
+        return None, matched, missing
+
+    generic_weight = sum(
+        weight
+        for skill, weight in career_skills
+        if normalize_text(skill) in GENERIC_SKILL_PHRASES
+    )
+
+    total_weight = sum(
+        weight
+        for _, weight in career_skills
+    )
+
+    if total_weight > 0:
+
+        generic_ratio = (
+            generic_weight / total_weight
+        )
+
+        score *= (
+            1 - generic_ratio
+            * (1 - GENERIC_SKILL_WEIGHT)
+        )
+
+    return (
+        float(np.clip(score, 0.0, 1.0)),
+        matched,
+        missing,
+    )
+
+def check_alignment(
+    career,
+    career_index,
+    required_docs,
+):
+
+    if not ALIGNMENT_DEBUG:
+        return
+
+    expected = {
+        normalize_skill_name(
+            get_skill_name_and_weight(item)[0]
+        )
+        for item in (
+            get_value(career, "required_skills", []) or []
+        )
+    }
+
+    expected.discard("")
+
+    stored = {
+        normalize_skill_name(doc)
+        for doc in required_docs
+    }
+
+    stored.discard("")
+
+    if not expected or not stored:
+        return
+
+    overlap = (
+        len(expected & stored) / len(stored)
+    )
+
+    if overlap < 0.5:
+        print(
+            f"[ALIGNMENT] index={career_index} "
+            f"title={get_value(career, 'title', '')!r} "
+            f"overlap={len(expected & stored)}/{len(stored)}"
+        )
+
+def get_skill_score(
+    user_embeddings,
+    career,
+    career_index,
+):
+
+    required_docs, required_vectors = (
+        get_aligned_career_vectors(
+            career_index,
+            "required_skill",
+        )
+    )
+
+    optional_docs, optional_vectors = (
+        get_aligned_career_vectors(
+            career_index,
+            "optional_skill",
+        )
+    )
+
+    check_alignment(
+        career,
+        career_index,
+        required_docs,
+    )
+
+    # Neither required nor optional skills are available.
+    if not required_docs and not optional_docs:
+        return None, [], [], [], []
+
+    (
+        evidence_texts,
+        evidence_vectors,
+        evidence_thresholds,
+    ) = build_skill_evidence(user_embeddings)
+
+    # Aggregate weights for normalized duplicate skills.
+    required_weights = {}
+
+    for item in (
+        get_value(career, "required_skills", []) or []
+    ):
+
+        name, weight = get_skill_name_and_weight(item)
+
+        normalized = normalize_skill_name(name)
+
+        if normalized:
+            required_weights[normalized] = (
+                required_weights.get(normalized, 0)
+                + weight
+            )
+
+    required_skills = [
+        (
+            skill,
+            required_weights.get(
+                normalize_skill_name(skill),
+                1,
+            ),
+        )
+        for skill in required_docs
+    ]
+
+    optional_skills = [
+        (skill, 1)
+        for skill in optional_docs
+    ]
+
+    exact_skill_keys = {
+        normalize_skill_name(skill)
+        for skill in (
+            user_embeddings["texts"]["skills"]
+        )
+    }
+
+    exact_skill_keys.discard("")
+
+    title = get_value(career, "title", "")
+    title_key = normalize_text(title)
+
+    debug_required = (
+        f"{title} / required"
+        if title_key in EVIDENCE_DEBUG_CAREERS
+        else None
+    )
+
+    debug_optional = (
+        f"{title} / optional"
+        if title_key in EVIDENCE_DEBUG_CAREERS
+        else None
+    )
+
+    required_score, matched_required, missing_required = (
+        score_skill_category(
+            required_skills,
+            required_vectors,
+            evidence_texts,
+            evidence_vectors,
+            evidence_thresholds,
+            exact_skill_keys,
+            debug_required,
+        )
+    )
+
+    optional_score, matched_optional, missing_optional = (
+        score_skill_category(
+            optional_skills,
+            optional_vectors,
+            evidence_texts,
+            evidence_vectors,
+            evidence_thresholds,
+            exact_skill_keys,
+            debug_optional,
+        )
+    )
+
+    # Use whichever skill group is actually available.
+    if required_score is None:
+        score = optional_score
+
+    elif optional_score is None:
+        score = required_score
+
+    else:
+        score = (
+            required_score * REQUIRED_WEIGHT
+            + optional_score * OPTIONAL_WEIGHT
+        )
+
+    return (
+        score,
+        matched_required,
+        missing_required,
+        matched_optional,
+        missing_optional,
+    )
+
+def score_keywords(
+    category,
+    user_texts,
+    user_vectors,
+    career_index,
+):
+
+    keywords, keyword_vectors = (
+        get_aligned_career_vectors(
+            career_index,
+            category,
+        )
+    )
+
+    # Category data is unavailable, not a 50% match.
+    if not keywords:
+        return None
+
+    # Category exists, but user has no evidence.
+    if not user_texts:
         return 0.0
 
-    degree_text = " ".join(
-        str(item.get("degree") or "")
-        for item in education
-        if isinstance(item, dict)
-    )
+    similarities = None
 
-    field_text = " ".join(
-        str(item.get("field_of_study") or "")
-        for item in education
-        if isinstance(item, dict)
-    )
+    if user_vectors is not None:
+        similarities = cosine_matrix(
+            keyword_vectors,
+            user_vectors,
+        )
 
-    field_text = field_text.casefold().replace(
-    "computer and information science",
-    "computer science"
-    )
-    
-    # Exact relevance in the major or field of study.
-    if any(
-        contains_phrase(field_text, field)
-        for field in relevant_fields
-    ):
-        return 100.0
+    scores = []
 
-    # A related degree without a matching major
-    # receives partial credit.
-    if any(
-        contains_phrase(degree_text, field)
-        for field in relevant_fields
-    ):
-        return 60.0
+    for index, keyword in enumerate(keywords):
 
-    return 0.0
+        # Exact phrase evidence.
+        if any(
+            contains_phrase(text, keyword)
+            for text in user_texts
+        ):
+            scores.append(1.0)
+            continue
 
+        # No semantic evidence available.
+        if (
+            similarities is None
+            or index >= len(similarities)
+        ):
+            scores.append(0.0)
+            continue
 
+        row = similarities[index]
 
-def get_career_direction_score(
-    summary: str | None,
-    direction_keywords: list[str]
-) -> float:
-    """
-    Evaluate the user's stated career direction.
+        if row.size == 0:
+            scores.append(0.0)
+            continue
 
-    The first keyword represents the direct career title.
-    Other keywords represent related career directions.
-    """
+        best_similarity = float(
+            np.max(row)
+        )
 
-    if not summary or not direction_keywords:
+        if best_similarity < SEMANTIC_LOW:
+            scores.append(0.0)
+
+        else:
+            scores.append(
+                soft_similarity(best_similarity)
+            )
+
+    if category == "career_direction_keyword":
+
+        scores = sorted(
+            scores,
+            reverse=True,
+        )[:CAREER_DIRECTION_TOP_N]
+
+    if not scores:
         return 0.0
 
-    # Direct career title match.
-    direct_keyword = direction_keywords[0]
-
-    if contains_phrase(summary, direct_keyword):
-        return 100.0
-
-    # Related direction matches.
-    related_keywords = direction_keywords[1:]
-
-    matched_count = sum(
-        1
-        for keyword in related_keywords
-        if contains_phrase(summary, keyword)
+    return float(
+        np.clip(
+            np.mean(scores),
+            0.0,
+            1.0,
+        )
     )
 
-    return min(matched_count * 35, 70.0)
+def get_category_score(
+    user_embeddings,
+    career_index,
+    category,
+    section,
+):
 
+    return score_keywords(
+        category,
+        user_embeddings["texts"].get(section) or [],
+        user_embeddings["vectors"].get(section),
+        career_index,
+    )
+
+
+def get_title_score(
+    user_embeddings,
+    career,
+):
+
+    title = get_value(
+        career,
+        "title",
+        "",
+    )
+
+    if not isinstance(title, str) or not title.strip():
+        return 0.0
+
+    return float(
+        any(
+            contains_phrase(text, title)
+            for text in (
+                user_embeddings["texts"]["career_direction"]
+            )
+        )
+    )
 
 def calculate_match(
-    user: UserSkills,
-    career: CareerSchema
-) -> CareerMatchResult:
-    """Calculate the complete multi-factor career match."""
+    user,
+    career,
+    career_index,
+    user_embeddings=None,
+):
 
-    # 1. Skills
+    if user_embeddings is None:
+        user_embeddings = prepare_user_embeddings(user)
+
     (
         skills_score,
         matched_required,
         missing_required,
-        matched_optional
-    ) = get_skill_score(user, career)
-
-    # 2. Projects
-    (
-        projects_score,
-        matched_projects,
-        total_projects
-    ) = get_evidence_score(
-        user.projects,
-        career.relevant_project_keywords
+        matched_optional,
+        missing_optional,
+    ) = get_skill_score(
+        user_embeddings,
+        career,
+        career_index,
     )
 
-    # 3. Education
-    education_score = get_education_score(
-        user.education,
-        career.relevant_education_fields
+    projects_score = get_category_score(
+        user_embeddings,
+        career_index,
+        "project_keyword",
+        "projects",
     )
 
-    # 4. Experience and training
-    all_experience = (
-        user.experience + user.courses_and_trainings
+    knowledge_score = get_category_score(
+        user_embeddings,
+        career_index,
+        "required_knowledge",
+        "knowledge",
     )
 
-    (
-        experience_score,
-        matched_experiences,
-        total_experiences
-    ) = get_evidence_score(
-        all_experience,
-        career.relevant_experience_keywords
+    experience_score = get_category_score(
+        user_embeddings,
+        career_index,
+        "experience_keyword",
+        "experience",
     )
 
-    # 5. Career direction
-    career_direction_score = get_career_direction_score(
-        user.professional_summary,
-        career.career_direction_keywords
+    education_score = get_category_score(
+        user_embeddings,
+        career_index,
+        "education_field",
+        "education",
     )
 
-    # Final weighted score
-    final_score = (
-        skills_score * WEIGHTS["skills"]
-        + projects_score * WEIGHTS["projects"]
-        + education_score * WEIGHTS["education"]
-        + experience_score * WEIGHTS["experience"]
-        + career_direction_score * WEIGHTS["career_direction"]
+    career_direction_score = get_category_score(
+        user_embeddings,
+        career_index,
+        "career_direction_keyword",
+        "career_direction",
     )
 
-    final_score = round(final_score, 2)
+    title_score = get_title_score(
+        user_embeddings,
+        career,
+    )
+
+    scores = {
+        "skills": skills_score,
+        "projects": projects_score,
+        "knowledge": knowledge_score,
+        "experience": experience_score,
+        "education": education_score,
+        "career_direction": career_direction_score,
+    }
+
+    # Exclude unavailable categories.
+    active_categories = {
+        name: score
+        for name, score in scores.items()
+        if score is not None
+    }
+
+    if not active_categories:
+        match_percentage = 0.0
+
+    else:
+
+        active_weight = sum(
+            WEIGHTS[name]
+            for name in active_categories
+        )
+
+        match_percentage = (
+            sum(
+                WEIGHTS[name] * score
+                for name, score in active_categories.items()
+            )
+            / active_weight
+            * 100
+        )
 
     explanation = (
-        f"{len(matched_required)} out of "
-        f"{len(career.required_skills)} required skills matched. "
-        f"Relevant projects: {matched_projects}/{total_projects}. "
-        f"Relevant experience and training: "
-        f"{matched_experiences}/{total_experiences}. "
-        f"Education score: {education_score}%. "
-        f"Career direction score: {career_direction_score}%."
+        f"Matched {len(matched_required)} required skills "
+        f"and {len(matched_optional)} optional skills. "
+        f"{len(missing_required)} required skills are missing."
     )
 
+    def as_percent(value):
+        if value is None:
+            return 0.0
+
+        return round(
+            float(value) * 100,
+            2,
+        )
+
     return CareerMatchResult(
-        career_id=career.career_id,
-        title=career.title,
-        match_percentage=final_score,
+        career_id=get_value(career, "career_id"),
+        title=get_value(career, "title", ""),
+
+        match_percentage=round(
+            match_percentage,
+            2,
+        ),
+
         matched_required_skills=matched_required,
         missing_required_skills=missing_required,
+
         matched_optional_skills=matched_optional,
-        skills_score=skills_score,
-        projects_score=projects_score,
-        education_score=education_score,
-        experience_score=experience_score,
-        career_direction_score=career_direction_score,
-        explanation=explanation
+        missing_optional_skills=missing_optional,
+
+        skills_score=as_percent(skills_score),
+        knowledge_score=as_percent(knowledge_score),
+        projects_score=as_percent(projects_score),
+        education_score=as_percent(education_score),
+        experience_score=as_percent(experience_score),
+        career_direction_score=as_percent(
+            career_direction_score
+        ),
+
+        title_score=as_percent(title_score),
+
+        courses_score=0.0,
+        certifications_score=0.0,
+
+        explanation=explanation,
     )

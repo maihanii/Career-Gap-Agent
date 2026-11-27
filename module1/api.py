@@ -1,16 +1,13 @@
-
 """FastAPI application for CV upload and profile management."""
 
 import os
 import tempfile
 import logging
-
 from contextlib import asynccontextmanager
-
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from starlette.concurrency import run_in_threadpool
 
-from database import (
+from module1.database import (
     initialize_database,
     get_cv,
     get_all_cvs,
@@ -18,18 +15,15 @@ from database import (
     delete_cv
 )
 
-from profile_agent import process_cv_file
-from schemas import CVSchema
-
+from module1.profile_agent import process_cv_file
+from module1.schemas import CVSchema
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt"}
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -40,7 +34,6 @@ async def lifespan(app: FastAPI):
 
     yield
 
-
 app = FastAPI(
     title="Career Gap Agent API",
     description="API for uploading CVs and managing extracted profiles.",
@@ -48,11 +41,9 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
-
 
 @app.post("/cv/upload", status_code=201)
 async def upload_cv(file: UploadFile = File(...)):

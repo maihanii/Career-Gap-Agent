@@ -4,3 +4,10 @@ __pycache__/
 .env
 *.pyc
 *.db
+.venv312-test/
+
+
+.venv312-test/
+
+module2/chroma_db/
+module2/chroma_db_rebuilt/

@@ -1,10 +1,8 @@
 
 """AI-powered CV information extraction."""
-
 from langchain_core.messages import SystemMessage, HumanMessage
-
-from schemas import CVSchema
-from llm_setup import llm
+from module1.schemas import CVSchema
+from module1.llm_setup import llm
 
 
 def parse_cv_with_ai(cv_text: str):
@@ -16,7 +14,6 @@ You are an accurate CV information extraction assistant.
 Extract information from the CV and return it using CVSchema.
 
 GENERAL RULES:
-
 1. Extract only information explicitly stated in the CV.
 2. Never invent, guess, or assume information.
 3. Do not claim that a person has a skill without evidence in the CV.
@@ -112,12 +109,50 @@ XGBoost, SHAP, MLflow, FastAPI, and Streamlit,
 include these technologies in that project's technologies list.
 
 certifications:
-Extract certification name, issuing organization, and date.
+Extract professional certifications, licenses, and formal credentials
+that demonstrate an officially recognized qualification.
+
+Extract the following details whenever available:
+- name
+- issuer
+- issue_date
+- duration
+- score
+- topics
+
+A certificate of completion for a course or training program does not
+automatically make it a professional certification.
 
 courses_and_trainings:
-Extract course or training name, provider, and date.
-Keep the topics and skills from the training in all_skills.
-Do not automatically classify a course as a certification.
+Extract all courses, workshops, bootcamps, and training programs.
+
+Extract the following details whenever available:
+- name
+- provider
+- date
+- duration
+- score
+- topics
+
+IMPORTANT CLASSIFICATION RULES:
+
+1. Programs that include training hours, learning topics, practical
+   activities, or a training curriculum should normally be classified
+   as courses_and_trainings.
+
+2. Do not classify a course or training program as a professional
+   certification just because the CV section is named "Certificates".
+
+3. If a course or training program provides a certificate of
+   completion, keep it under courses_and_trainings.
+
+4. Only classify an item as a certification if it represents
+   a professional qualification, license, or recognized credential.
+
+5. Do not duplicate the same item in both fields.
+
+6. Include technical topics and skills explicitly mentioned in
+   courses and training programs in all_skills.
 
 volunteer_work:
 Extract only clearly described volunteer activities.
@@ -152,6 +187,8 @@ Verify that:
 5. No explicitly mentioned technical skill was overlooked.
 6. No unsupported skill was added.
 7. All information is placed in the correct schema field.
+8. Course and training programs are classified correctly.
+9. Duration, score, and topics are preserved whenever available.
 
 Return only data that conforms to CVSchema.
 """
@@ -163,8 +200,8 @@ Return only data that conforms to CVSchema.
         HumanMessage(
             content=(
                 "Extract all relevant information from this CV. "
-                "Review every section carefully, especially all skills "
-                "and project technologies:\n\n"
+                "Review every section carefully, especially all skills, "
+                "project technologies, courses, trainings, and certifications:\n\n"
                 + cv_text
             )
         )

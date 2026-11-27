@@ -1,38 +1,71 @@
 import re
 import unicodedata
 
-SKILL_ALIASES = {
-    "sklearn": "Scikit-learn",
-    "scikit learn": "Scikit-learn",
-    "ms excel": "Microsoft Excel",
-    "microsoft excel": "Microsoft Excel",
-    "py torch": "PyTorch",
+GENERIC_SKILLS = {
+    "communication",
+    "use communication techniques",
+    "problem solving",
+    "create solutions to problems",
+    "teamwork",
+    "manage teamwork",
+    "team leadership",
+    "lead a team",
+    "leadership",
 }
 
 def normalize_text(text: str) -> str:
+    """Clean text and standardize its Unicode representation."""
+
+    if not isinstance(text, str):
+        return ""
+
     text = unicodedata.normalize("NFKC", text)
     text = re.sub(r"\s+", " ", text)
+
     return text.strip()
 
+
+def normalize_skill(skill: str) -> str:
+    """
+    Apply basic text normalization to a skill.
+
+    This function does not infer semantic relationships
+    or replace one skill with another.
+    """
+
+    return normalize_text(skill)
+
+
 def normalize_skills(skills: list[str]) -> list[str]:
-    normalized = []
+    """Normalize skills and remove duplicates."""
+
+    if not isinstance(skills, list):
+        return []
+
+    normalized_skills = []
     seen = set()
 
     for skill in skills:
-        if not isinstance(skill, str):
+        normalized = normalize_skill(skill)
+
+        if not normalized:
             continue
 
-        original = normalize_text(skill)
-        if not original:
-            continue
+        key = normalized.casefold()
 
-        key = original.casefold()
+        if key not in seen:
+            normalized_skills.append(normalized)
+            seen.add(key)
 
-        canonical = SKILL_ALIASES.get(key, original)
-        canonical_key = canonical.casefold()
+    return normalized_skills
 
-        if canonical_key not in seen:
-            normalized.append(canonical)
-            seen.add(canonical_key)
 
-    return normalized
+def is_generic_skill(skill: str) -> bool:
+    """Check whether a skill is a general soft skill."""
+
+    if not isinstance(skill, str):
+        return False
+
+    normalized = normalize_skill(skill).casefold()
+
+    return normalized in GENERIC_SKILLS

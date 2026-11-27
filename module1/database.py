@@ -1,4 +1,3 @@
-
 """Database operations for CV profile management."""
 
 import os
@@ -11,7 +10,6 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, Session
 from dotenv import load_dotenv
 from pathlib import Path
 
-# Load .env from the module1 directory.
 env_path = Path(__file__).resolve().parent / ".env"
 load_dotenv(dotenv_path=env_path)
 
@@ -20,16 +18,13 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 if not DATABASE_URL:
     raise ValueError("DATABASE_URL is missing from .env")
 
-
 engine = create_engine(
     DATABASE_URL,
     pool_pre_ping=True
 )
 
-
 class Base(DeclarativeBase):
     pass
-
 
 class CV(Base):
     __tablename__ = "cvs"
@@ -58,7 +53,6 @@ def initialize_database():
 
     Base.metadata.create_all(engine)
 
-
 def save_cv(filename: str, cv_data: dict) -> int:
     """Save a new CV profile."""
 
@@ -81,7 +75,6 @@ def save_cv(filename: str, cv_data: dict) -> int:
 
         return cv.id
 
-
 def get_cv(cv_id: int):
     """Retrieve one CV profile by ID."""
 
@@ -98,7 +91,6 @@ def get_cv(cv_id: int):
             "extracted_data": cv.extracted_data,
             "created_at": cv.created_at.isoformat()
         }
-
 
 def get_all_cvs():
     """Retrieve all CV profiles."""
@@ -118,7 +110,6 @@ def get_all_cvs():
             for cv in cvs
         ]
 
-
 def update_cv(cv_id: int, cv_data: dict):
     """Update an existing CV profile."""
 
@@ -132,13 +123,11 @@ def update_cv(cv_id: int, cv_data: dict):
         if cv is None:
             return None
 
-        # Replace the extracted data
         cv.extracted_data = cv_data
 
         session.commit()
 
     return get_cv(cv_id)
-
 
 def delete_cv(cv_id: int) -> bool:
     """Delete a CV profile by ID."""

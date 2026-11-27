@@ -7,7 +7,6 @@ from docx.oxml.ns import qn
 def extract_docx_hyperlinks(doc):
     hyperlinks = []
 
-    # Find hyperlinks inside the Word document
     for hyperlink in doc.part.element.iter(qn("w:hyperlink")):
 
         relationship_id = hyperlink.get(qn("r:id"))
@@ -21,7 +20,6 @@ def extract_docx_hyperlinks(doc):
 
         url = relationship.target_ref
 
-        # Extract the visible hyperlink text
         label = "".join(
             node.text or ""
             for node in hyperlink.iter(qn("w:t"))
@@ -46,7 +44,6 @@ def extract_pdf_hyperlinks(pdf):
 
             link_rect = fitz.Rect(link["from"])
 
-            # Find the visible text inside the hyperlink area
             linked_words = []
 
             for word in words:
@@ -143,7 +140,6 @@ def read_cv(file_path: str) -> str:
 
     text = text.strip()
 
-    # Add extracted hyperlink URLs to the CV text
     text += format_hyperlinks(hyperlinks)
 
     return text
