@@ -467,9 +467,6 @@ def cosine_matrix(left, right):
 
 
 def soft_similarity(similarity):
-    if SEMANTIC_HIGH <= SEMANTIC_LOW:
-        return 1.0 if similarity >= SEMANTIC_HIGH else 0.0
-
     return float(
         np.clip(
             (similarity - SEMANTIC_LOW)
@@ -578,11 +575,6 @@ def match_skill_group(
         for _, weight in weighted_skills
     )
 
-    if total_weight <= 0:
-        return 0.0, [], [
-            skill for skill, _ in career_skills
-        ]
-
     matched = []
     missing = []
     earned_weight = 0.0
@@ -612,10 +604,7 @@ def match_skill_group(
             continue
 
         # No semantic evidence available.
-        if (
-            similarities is None
-            or row_index >= len(similarities)
-        ):
+        if similarities is None:
             missing.append(skill)
             continue
 
@@ -641,17 +630,9 @@ def match_skill_group(
             masked[best_index]
         )
 
-        if best_similarity < 0:
-            missing.append(skill)
-            continue
-
         semantic_score = soft_similarity(
             best_similarity
         )
-
-        if semantic_score <= 0:
-            missing.append(skill)
-            continue
 
         matched.append(skill)
 
@@ -674,38 +655,6 @@ def match_skill_group(
     score = earned_weight / denominator
 
     return float(np.clip(score, 0.0, 1.0)), matched, missing
-
-
-def score_skill_category(
-    career_skills,
-    career_vectors,
-    evidence_texts,
-    evidence_vectors,
-    evidence_thresholds,
-    exact_skill_keys,
-    debug_label=None,
-):
-    if not career_skills:
-        return None, [], []
-
-    score, matched, missing = match_skill_group(
-        career_skills,
-        career_vectors,
-        evidence_texts,
-        evidence_vectors,
-        evidence_thresholds,
-        exact_skill_keys,
-        debug_label,
-    )
-
-    if score is None:
-        return None, matched, missing
-
-    return (
-        float(np.clip(score, 0.0, 1.0)),
-        matched,
-        missing,
-    )
 
 
 def check_alignment(
@@ -841,7 +790,7 @@ def get_skill_score(
     )
 
     required_score, matched_required, missing_required = (
-        score_skill_category(
+        match_skill_group(
             required_skills,
             required_vectors,
             evidence_texts,
@@ -853,7 +802,7 @@ def get_skill_score(
     )
 
     optional_score, matched_optional, missing_optional = (
-        score_skill_category(
+        match_skill_group(
             optional_skills,
             optional_vectors,
             evidence_texts,
@@ -927,39 +876,22 @@ def score_keywords(
             continue
 
         # No semantic evidence available.
-        if (
-            similarities is None
-            or index >= len(similarities)
-        ):
-            scores.append(0.0)
-            continue
-
-        row = similarities[index]
-
-        if row.size == 0:
+        if similarities is None:
             scores.append(0.0)
             continue
 
         best_similarity = float(
-            np.max(row)
+            np.max(similarities[index])
         )
 
-        if best_similarity < SEMANTIC_LOW:
-            scores.append(0.0)
-
-        else:
-            scores.append(
-                soft_similarity(best_similarity)
-            )
+        # soft_similarity already returns 0 below SEMANTIC_LOW
+        scores.append(soft_similarity(best_similarity))
 
     if category == "career_direction_keyword":
         scores = sorted(
             scores,
             reverse=True,
         )[:CAREER_DIRECTION_TOP_N]
-
-    if not scores:
-        return 0.0
 
     return float(
         np.clip(
@@ -984,27 +916,92 @@ def get_category_score(
     )
 
 
-def get_title_score(
-    user_embeddings,
-    career,
+CATEGORY_LABELS = {
+    "skills": "skills",
+    "projects": "projects",
+    "knowledge": "courses and training",
+    "experience": "work experience",
+    "education": "education",
+    "career_direction": "career goals",
+}
+
+STRONG_SCORE = 0.5
+WEAK_SCORE = 0.35
+
+
+def build_explanation(
+    title,
+    scores,
+    matched_required,
+    missing_required,
+    has_experience,
 ):
-    title = get_value(
-        career,
-        "title",
-        "",
-    )
+    """Build a short, readable reason for why a career was recommended."""
 
-    if not isinstance(title, str) or not title.strip():
-        return 0.0
+    active = {
+        name: score
+        for name, score in scores.items()
+        if score is not None
+    }
 
-    return float(
-        any(
-            contains_phrase(text, title)
-            for text in (
-                user_embeddings["texts"].get("career_direction") or []
-            )
+    ranked = sorted(active.items(), key=lambda item: item[1], reverse=True)
+
+    strong = [
+        CATEGORY_LABELS[name]
+        for name, score in ranked
+        if score >= STRONG_SCORE
+    ][:2]
+
+    weak = [
+        CATEGORY_LABELS[name]
+        for name, score in reversed(ranked)
+        if score < WEAK_SCORE
+    ][:2]
+
+    parts = []
+
+    if strong:
+        parts.append(
+            f"Good fit for {title} mainly because of your "
+            f"{' and '.join(strong)}."
         )
-    )
+    else:
+        parts.append(
+            f"Partial fit for {title}; no area is a strong match yet."
+        )
+
+    total_required = len(matched_required) + len(missing_required)
+
+    if total_required:
+        sentence = (
+            f"You match {len(matched_required)} of "
+            f"{total_required} required skills"
+        )
+
+        if matched_required:
+            sentence += ", such as " + ", ".join(matched_required[:3])
+
+        parts.append(sentence + ".")
+
+    gaps = [
+        skill
+        for skill in missing_required
+        if not is_generic_skill(skill)
+    ][:3]
+
+    if gaps:
+        parts.append("Main skills to learn: " + ", ".join(gaps) + ".")
+
+    if weak:
+        parts.append(f"Weaker areas: {' and '.join(weak)}.")
+
+    if not has_experience:
+        parts.append(
+            "No work experience was found in the CV, "
+            "so experience was not scored."
+        )
+
+    return " ".join(parts)
 
 
 def calculate_match(
@@ -1068,11 +1065,6 @@ def calculate_match(
         "career_direction",
     )
 
-    title_score = get_title_score(
-        user_embeddings,
-        career,
-    )
-
     scores = {
         "skills": skills_score,
         "projects": projects_score,
@@ -1107,17 +1099,13 @@ def calculate_match(
             * 100
         )
 
-    explanation = (
-        f"Matched {len(matched_required)} required skills "
-        f"and {len(matched_optional)} optional skills. "
-        f"{len(missing_required)} required skills are missing."
+    explanation = build_explanation(
+        get_value(career, "title", ""),
+        scores,
+        matched_required,
+        missing_required,
+        has_experience,
     )
-
-    if not has_experience:
-        explanation += (
-            " No work experience was found in the CV,"
-            " so experience was not scored."
-        )
 
     def as_percent(value):
         if value is None:
@@ -1147,8 +1135,5 @@ def calculate_match(
         career_direction_score=as_percent(
             career_direction_score
         ),
-        title_score=as_percent(title_score),
-        courses_score=0.0,
-        certifications_score=0.0,
         explanation=explanation,
     )

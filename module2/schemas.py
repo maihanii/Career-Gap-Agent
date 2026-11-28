@@ -47,9 +47,6 @@ class CareerMatchResult(BaseModel):
     education_score: float = Field(default=0.0, ge=0, le=100)
     experience_score: float = Field(default=0.0, ge=0, le=100)
     career_direction_score: float = Field(default=0.0, ge=0, le=100)
-    title_score: float = Field(default=0.0, ge=0, le=100)
-    courses_score: float = Field(default=0.0, ge=0, le=100)
-    certifications_score: float = Field(default=0.0, ge=0, le=100)
 
     explanation: str = ""
 

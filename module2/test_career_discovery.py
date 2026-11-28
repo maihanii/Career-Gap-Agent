@@ -28,6 +28,7 @@ def print_career(rank, career):
         f"{len(career.missing_required_skills)} missing"
     )
     print(f"    matched: {career.matched_required_skills[:8]}")
+    print(f"    why: {career.explanation}")
 
 def main():
     cv_id = int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_CV_ID
