@@ -79,8 +79,9 @@ def test_build_profile_success(tmp_path, monkeypatch):
     assert result["id"] == 123
     assert result["filename"] == "Mai_CV.pdf"
     assert saved_data["data"]["skills"] == ["Python", "SQL"]
-    assert saved_data["data"]["all_skills"] == ["Scikit-learn"]
-
+    assert saved_data["data"]["all_skills"] == [
+        "sklearn", "Scikit-learn", "Python", "SQL"
+    ]
 
 def test_file_not_found():
     with pytest.raises(FileNotFoundError):

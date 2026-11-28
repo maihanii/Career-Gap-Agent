@@ -1,7 +1,8 @@
 import json
 import os
-from database import initialize_database
-from profile_agent import process_cv_file
+import sys
+from module1.database import initialize_database
+from module1.profile_agent import process_cv_file
 
 def process_cv(file_path: str):
     cv = process_cv_file(file_path)
@@ -17,9 +18,13 @@ def process_cv(file_path: str):
     return cv
 
 def main():
+    if len(sys.argv) < 2:
+        print("Usage: python -m module1.main <path-to-cv>")
+        sys.exit(1)
+
     initialize_database()
 
-    file_path = r"C:\Users\hom\Documents\MaiHaniRamadan_CVv.pdf"
+    file_path = sys.argv[1]
     process_cv(file_path)
 
 if __name__ == "__main__":

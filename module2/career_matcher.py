@@ -98,7 +98,6 @@ def normalize_text(value):
 
     value = value.casefold().strip()
 
-    # Normalize punctuation and different separators.
     value = re.sub(r"[_\-–—/\\]+", " ", value)
     value = re.sub(r"[^\w\s]", " ", value)
 
@@ -246,15 +245,25 @@ def is_training_experience(item):
 
 
 def get_course_text(item):
-    return " ".join(
+    parts = [
+        get_value(item, "name", ""),
+        get_value(item, "provider", ""),
+    ]
+
+    topics = get_value(item, "topics", []) or []
+
+    if isinstance(topics, str):
+        parts.append(topics)
+    elif isinstance(topics, (list, tuple)):
+        parts.extend(topics)
+
+    texts = [
         value.strip()
-        for value in (
-            get_value(item, "name", ""),
-            get_value(item, "description", ""),
-            get_value(item, "issuer", ""),
-        )
+        for value in parts
         if isinstance(value, str) and value.strip()
-    )
+    ]
+
+    return ". ".join(texts)
 
 
 def get_certification_text(item):

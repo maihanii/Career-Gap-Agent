@@ -1,4 +1,3 @@
-
 import sys
 from pathlib import Path
 
@@ -11,7 +10,6 @@ import api
 
 @pytest.fixture
 def client(monkeypatch):
-    # Prevent connecting to the real database during tests
     monkeypatch.setattr(api, "initialize_database", lambda: None)
 
     with TestClient(api.app) as test_client:

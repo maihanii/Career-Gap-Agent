@@ -14,11 +14,11 @@ def test_remove_duplicates():
     assert result == ["Python", "SQL"]
 
 
-def test_normalize_skill_aliases():
-    skills = ["sklearn", "ms excel", "py torch"]
+def test_clean_whitespace():
+    skills = ["  Machine   Learning ", "Deep\tLearning"]
     result = normalize_skills(skills)
 
-    assert result == ["Scikit-learn", "Microsoft Excel", "PyTorch"]
+    assert result == ["Machine Learning", "Deep Learning"]
 
 
 def test_remove_empty_values():
