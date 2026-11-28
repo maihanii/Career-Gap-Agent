@@ -1,0 +1,534 @@
+{
+  "concepts": [
+    {
+      "concept_id": "python",
+      "name": "Python",
+      "description": "General-purpose programming language used for data work.",
+      "category": "programming",
+      "level": 1,
+      "aliases": [
+        "python programming",
+        "python development",
+        "python 3"
+      ]
+    },
+    {
+      "concept_id": "sql",
+      "name": "SQL",
+      "description": "Querying and manipulating relational databases.",
+      "category": "data",
+      "level": 1,
+      "aliases": [
+        "structured query language",
+        "sql queries",
+        "mysql",
+        "postgresql"
+      ]
+    },
+    {
+      "concept_id": "numpy",
+      "name": "NumPy",
+      "description": "Numerical computing with arrays in Python.",
+      "category": "programming",
+      "level": 2,
+      "aliases": [
+        "numpy arrays"
+      ]
+    },
+    {
+      "concept_id": "pandas",
+      "name": "Pandas",
+      "description": "Tabular data manipulation in Python.",
+      "category": "programming",
+      "level": 2,
+      "aliases": [
+        "pandas dataframes",
+        "python pandas"
+      ]
+    },
+    {
+      "concept_id": "data_cleaning",
+      "name": "Data Cleaning",
+      "description": "Handling missing values, duplicates and inconsistent data.",
+      "category": "data",
+      "level": 2,
+      "aliases": [
+        "data preprocessing",
+        "data wrangling",
+        "data preparation"
+      ]
+    },
+    {
+      "concept_id": "data_visualization",
+      "name": "Data Visualization",
+      "description": "Communicating data with charts.",
+      "category": "data",
+      "level": 2,
+      "aliases": [
+        "data viz",
+        "charts and dashboards",
+        "matplotlib",
+        "seaborn"
+      ]
+    },
+    {
+      "concept_id": "calculus",
+      "name": "Calculus",
+      "description": "Derivatives and integrals.",
+      "category": "math",
+      "level": 2,
+      "aliases": [
+        "differential calculus",
+        "derivatives"
+      ]
+    },
+    {
+      "concept_id": "linear_algebra",
+      "name": "Linear Algebra",
+      "description": "Vectors, matrices and linear transformations.",
+      "category": "math",
+      "level": 2,
+      "aliases": [
+        "matrices and vectors",
+        "matrix algebra"
+      ]
+    },
+    {
+      "concept_id": "basic_probability",
+      "name": "Basic Probability",
+      "description": "Events, sample spaces, independence, basic rules.",
+      "category": "math",
+      "level": 1,
+      "aliases": [
+        "probability basics",
+        "probability fundamentals"
+      ]
+    },
+    {
+      "concept_id": "conditional_probability",
+      "name": "Conditional Probability",
+      "description": "Probability of an event given another event.",
+      "category": "math",
+      "level": 2,
+      "aliases": [
+        "bayes theorem",
+        "bayes rule"
+      ]
+    },
+    {
+      "concept_id": "probability_distributions",
+      "name": "Probability Distributions",
+      "description": "Discrete and continuous distributions.",
+      "category": "math",
+      "level": 3,
+      "aliases": [
+        "distributions",
+        "normal distribution",
+        "random variables"
+      ]
+    },
+    {
+      "concept_id": "probability",
+      "name": "Probability",
+      "description": "Probability foundations needed for statistics.",
+      "category": "math",
+      "level": 3,
+      "aliases": [
+        "probability theory"
+      ]
+    },
+    {
+      "concept_id": "descriptive_statistics",
+      "name": "Descriptive Statistics",
+      "description": "Summarizing data with central tendency and spread.",
+      "category": "math",
+      "level": 1,
+      "aliases": [
+        "summary statistics",
+        "mean median mode"
+      ]
+    },
+    {
+      "concept_id": "statistics",
+      "name": "Statistics",
+      "description": "Core statistical reasoning.",
+      "category": "math",
+      "level": 3,
+      "aliases": [
+        "statistical analysis",
+        "applied statistics"
+      ]
+    },
+    {
+      "concept_id": "inferential_statistics",
+      "name": "Inferential Statistics",
+      "description": "Drawing conclusions about populations from samples.",
+      "category": "math",
+      "level": 3,
+      "aliases": [
+        "statistical inference",
+        "sampling and estimation"
+      ]
+    },
+    {
+      "concept_id": "confidence_intervals",
+      "name": "Confidence Intervals",
+      "description": "Quantifying uncertainty of estimates.",
+      "category": "math",
+      "level": 3,
+      "aliases": [
+        "interval estimation"
+      ]
+    },
+    {
+      "concept_id": "hypothesis_testing",
+      "name": "Hypothesis Testing",
+      "description": "Testing claims with statistical tests.",
+      "category": "math",
+      "level": 3,
+      "aliases": [
+        "statistical tests",
+        "significance testing",
+        "p-values",
+        "t-test"
+      ]
+    },
+    {
+      "concept_id": "experiment_design",
+      "name": "Experiment Design",
+      "description": "Designing controlled experiments.",
+      "category": "data",
+      "level": 3,
+      "aliases": [
+        "design of experiments",
+        "randomized experiments"
+      ]
+    },
+    {
+      "concept_id": "ab_testing",
+      "name": "A/B Testing",
+      "description": "Comparing variants with controlled experiments.",
+      "category": "data",
+      "level": 4,
+      "aliases": [
+        "a/b test",
+        "ab testing",
+        "ab test",
+        "split testing",
+        "online experiments"
+      ]
+    },
+    {
+      "concept_id": "bayesian_statistics",
+      "name": "Bayesian Statistics",
+      "description": "Statistical inference using Bayes' theorem.",
+      "category": "math",
+      "level": 4,
+      "aliases": [
+        "bayesian inference",
+        "bayesian analysis"
+      ]
+    },
+    {
+      "concept_id": "linear_regression",
+      "name": "Linear Regression",
+      "description": "Modeling a numeric target with a linear function.",
+      "category": "ml",
+      "level": 3,
+      "aliases": [
+        "regression analysis",
+        "ols regression"
+      ]
+    },
+    {
+      "concept_id": "logistic_regression",
+      "name": "Logistic Regression",
+      "description": "Linear model for classification.",
+      "category": "ml",
+      "level": 3,
+      "aliases": [
+        "logit model",
+        "binary classification model"
+      ]
+    },
+    {
+      "concept_id": "machine_learning",
+      "name": "Machine Learning",
+      "description": "Learning predictive models from data.",
+      "category": "ml",
+      "level": 3,
+      "aliases": [
+        "ml",
+        "machine learning algorithms",
+        "supervised learning"
+      ]
+    },
+    {
+      "concept_id": "feature_engineering",
+      "name": "Feature Engineering",
+      "description": "Creating informative model inputs.",
+      "category": "ml",
+      "level": 3,
+      "aliases": [
+        "feature selection",
+        "feature extraction"
+      ]
+    },
+    {
+      "concept_id": "model_evaluation",
+      "name": "Model Evaluation",
+      "description": "Measuring how well a model generalizes.",
+      "category": "ml",
+      "level": 4,
+      "aliases": [
+        "model validation",
+        "evaluation metrics",
+        "model performance"
+      ]
+    },
+    {
+      "concept_id": "cross_validation",
+      "name": "Cross-Validation",
+      "description": "Estimating generalization by repeated splits.",
+      "category": "ml",
+      "level": 4,
+      "aliases": [
+        "k-fold cross validation",
+        "cv"
+      ]
+    },
+    {
+      "concept_id": "regularization",
+      "name": "Regularization",
+      "description": "Controlling model complexity.",
+      "category": "ml",
+      "level": 4,
+      "aliases": [
+        "l1 l2 regularization",
+        "ridge and lasso",
+        "overfitting control"
+      ]
+    },
+    {
+      "concept_id": "gradient_descent",
+      "name": "Gradient Descent",
+      "description": "Iterative optimization of model parameters.",
+      "category": "ml",
+      "level": 3,
+      "aliases": [
+        "stochastic gradient descent",
+        "sgd",
+        "optimization algorithms"
+      ]
+    },
+    {
+      "concept_id": "neural_networks",
+      "name": "Neural Networks",
+      "description": "Layered models trained with backpropagation.",
+      "category": "ml",
+      "level": 4,
+      "aliases": [
+        "artificial neural networks",
+        "ann"
+      ]
+    },
+    {
+      "concept_id": "deep_learning",
+      "name": "Deep Learning",
+      "description": "Deep neural network architectures.",
+      "category": "ml",
+      "level": 5,
+      "aliases": [
+        "dl",
+        "deep neural networks"
+      ]
+    }
+  ],
+  "prerequisites": [
+    {
+      "concept_id": "numpy",
+      "requires_id": "python",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "pandas",
+      "requires_id": "python",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "data_cleaning",
+      "requires_id": "pandas",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "data_visualization",
+      "requires_id": "python",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "data_visualization",
+      "requires_id": "descriptive_statistics",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "conditional_probability",
+      "requires_id": "basic_probability",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "probability_distributions",
+      "requires_id": "conditional_probability",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "probability",
+      "requires_id": "probability_distributions",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "statistics",
+      "requires_id": "descriptive_statistics",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "statistics",
+      "requires_id": "probability",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "inferential_statistics",
+      "requires_id": "statistics",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "confidence_intervals",
+      "requires_id": "inferential_statistics",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "hypothesis_testing",
+      "requires_id": "inferential_statistics",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "experiment_design",
+      "requires_id": "descriptive_statistics",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "ab_testing",
+      "requires_id": "hypothesis_testing",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "ab_testing",
+      "requires_id": "experiment_design",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "bayesian_statistics",
+      "requires_id": "probability",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "bayesian_statistics",
+      "requires_id": "inferential_statistics",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "linear_regression",
+      "requires_id": "statistics",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "linear_regression",
+      "requires_id": "linear_algebra",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "logistic_regression",
+      "requires_id": "linear_regression",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "logistic_regression",
+      "requires_id": "probability",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "gradient_descent",
+      "requires_id": "calculus",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "gradient_descent",
+      "requires_id": "linear_algebra",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "machine_learning",
+      "requires_id": "statistics",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "machine_learning",
+      "requires_id": "linear_regression",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "machine_learning",
+      "requires_id": "python",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "feature_engineering",
+      "requires_id": "pandas",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "feature_engineering",
+      "requires_id": "descriptive_statistics",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "model_evaluation",
+      "requires_id": "machine_learning",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "model_evaluation",
+      "requires_id": "statistics",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "cross_validation",
+      "requires_id": "model_evaluation",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "regularization",
+      "requires_id": "linear_regression",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "regularization",
+      "requires_id": "model_evaluation",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "neural_networks",
+      "requires_id": "gradient_descent",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "neural_networks",
+      "requires_id": "machine_learning",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "deep_learning",
+      "requires_id": "neural_networks",
+      "strength": 1.0
+    }
+  ]
+}
