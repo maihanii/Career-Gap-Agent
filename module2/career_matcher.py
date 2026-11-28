@@ -919,7 +919,7 @@ def get_category_score(
 CATEGORY_LABELS = {
     "skills": "skills",
     "projects": "projects",
-    "knowledge": "courses and training",
+    "knowledge": "training",
     "experience": "work experience",
     "education": "education",
     "career_direction": "career goals",
@@ -928,9 +928,26 @@ CATEGORY_LABELS = {
 STRONG_SCORE = 0.5
 WEAK_SCORE = 0.35
 
+# Overall match percentage -> fit label (checked from top to bottom)
+FIT_LEVELS = [
+    (50, "Strong fit"),
+    (35, "Good fit"),
+    (20, "Partial fit"),
+    (0, "Weak fit"),
+]
+
+
+def get_fit_label(match_percentage):
+    for minimum, label in FIT_LEVELS:
+        if match_percentage >= minimum:
+            return label
+
+    return FIT_LEVELS[-1][1]
+
 
 def build_explanation(
     title,
+    match_percentage,
     scores,
     matched_required,
     missing_required,
@@ -958,17 +975,11 @@ def build_explanation(
         if score < WEAK_SCORE
     ][:2]
 
-    parts = []
+    # The headline depends on the overall match, not on a single category
+    parts = [f"{get_fit_label(match_percentage)} for {title}."]
 
     if strong:
-        parts.append(
-            f"Good fit for {title} mainly because of your "
-            f"{' and '.join(strong)}."
-        )
-    else:
-        parts.append(
-            f"Partial fit for {title}; no area is a strong match yet."
-        )
+        parts.append(f"Strongest areas: {' and '.join(strong)}.")
 
     total_required = len(matched_required) + len(missing_required)
 
@@ -1101,6 +1112,7 @@ def calculate_match(
 
     explanation = build_explanation(
         get_value(career, "title", ""),
+        match_percentage,
         scores,
         matched_required,
         missing_required,

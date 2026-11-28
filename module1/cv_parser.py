@@ -1,8 +1,7 @@
 import os
-import fitz
+import pymupdf as fitz
 from docx import Document
 from docx.oxml.ns import qn
-
 
 def extract_docx_hyperlinks(doc):
     hyperlinks = []
