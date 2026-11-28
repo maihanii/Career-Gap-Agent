@@ -29,6 +29,7 @@ SKILL_THRESHOLDS = {
 
 GENERIC_SKILL_WEIGHT = 0.25
 CAREER_DIRECTION_TOP_N = 3
+MAX_SKILLS_FOR_SCORE = 15
 
 ALIGNMENT_DEBUG = True
 
@@ -666,9 +667,11 @@ def match_skill_group(
                 f"{evidence_texts[best_index]!r}"
             )
 
-    score = (
-        earned_weight / total_weight
-    )
+    average_weight = total_weight / len(weighted_skills)
+    max_weight = MAX_SKILLS_FOR_SCORE * average_weight
+    denominator = min(total_weight, max_weight)
+
+    score = earned_weight / denominator
 
     return float(np.clip(score, 0.0, 1.0)), matched, missing
 
@@ -1046,6 +1049,11 @@ def calculate_match(
         "experience",
     )
 
+    has_experience = bool(user_embeddings["texts"].get("experience"))
+
+    if not has_experience:
+        experience_score = None
+
     education_score = get_category_score(
         user_embeddings,
         career_index,
@@ -1104,6 +1112,12 @@ def calculate_match(
         f"and {len(matched_optional)} optional skills. "
         f"{len(missing_required)} required skills are missing."
     )
+
+    if not has_experience:
+        explanation += (
+            " No work experience was found in the CV,"
+            " so experience was not scored."
+        )
 
     def as_percent(value):
         if value is None:
