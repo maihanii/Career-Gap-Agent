@@ -14,22 +14,83 @@ def _normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+_INDEX_KEY = "_label_index"
+_PATTERNS_KEY = "_text_patterns"
+MIN_TEXT_LABEL_LENGTH = 2
+
+
 def _build_label_index(graph: nx.DiGraph) -> dict[str, tuple[str, str]]:
-    """label -> (concept_id, 'exact' | 'alias')."""
+    """label -> (concept_id, 'exact' | 'alias'), cached on the graph."""
+
+    cached = graph.graph.get(_INDEX_KEY)
+
+    if cached is not None:
+        return cached
 
     index: dict[str, tuple[str, str]] = {}
 
     for concept_id, attrs in graph.nodes(data=True):
-        concept = attrs["concept"]
-        index[_normalize(concept.name)] = (concept_id, "exact")
+        index[_normalize(attrs["concept"].name)] = (concept_id, "exact")
 
     for concept_id, attrs in graph.nodes(data=True):
-        concept = attrs["concept"]
-
-        for alias in concept.aliases:
+        for alias in attrs["concept"].aliases:
             index.setdefault(_normalize(alias), (concept_id, "alias"))
 
+    graph.graph[_INDEX_KEY] = index
+
     return index
+
+
+def label_pattern(label: str) -> re.Pattern:
+    """Whole-word pattern for a label, so 'R' does not match 'relevant'."""
+
+    return re.compile(
+        rf"(?<!\w){re.escape(_normalize(label))}(?!\w)",
+        re.IGNORECASE,
+    )
+
+
+def concept_labels(graph: nx.DiGraph, concept_id: str) -> list[str]:
+    """Name and aliases of a concept."""
+
+    if concept_id not in graph:
+        return []
+
+    concept = graph.nodes[concept_id]["concept"]
+
+    return [concept.name, *concept.aliases]
+
+
+def find_concepts_in_text(graph: nx.DiGraph, text: str) -> set[str]:
+    """Return the concept ids whose name or alias appears in the text."""
+
+    if not isinstance(text, str) or not text.strip():
+        return set()
+
+    patterns = graph.graph.get(_PATTERNS_KEY)
+
+    if patterns is None:
+        patterns = [
+            (concept_id, label_pattern(label))
+            for label, (concept_id, _) in _build_label_index(graph).items()
+            if len(label) >= MIN_TEXT_LABEL_LENGTH
+        ]
+        graph.graph[_PATTERNS_KEY] = patterns
+
+    normalized = _normalize(text)
+
+    return {cid for cid, pattern in patterns if pattern.search(normalized)}
+
+
+def skill_key(graph: nx.DiGraph, skill: str) -> tuple[str, str | None]:
+    """Comparison key and concept id. Two names for one concept share a key."""
+
+    match = resolve_concept(graph, skill)
+
+    if match.concept_id:
+        return match.concept_id, match.concept_id
+
+    return (_normalize(skill) if isinstance(skill, str) else ""), None
 
 
 def resolve_concept(

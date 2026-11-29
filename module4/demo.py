@@ -43,6 +43,11 @@ def print_result(result: GapAnalysisResult) -> None:
     if not result.skill_gaps:
         print("  (none)")
 
+    if result.skills_to_verify:
+        print("\nSkills to verify (claimed in the CV, no project or job behind them):")
+        for skill in result.skills_to_verify:
+            print(f"  ! {skill}")
+
     if result.experience_gap:
         gap = result.experience_gap
         years = "unknown" if gap.user_years is None else gap.user_years
@@ -61,9 +66,9 @@ def print_result(result: GapAnalysisResult) -> None:
     print("\nSuspected root causes (need an assessment to confirm):")
     for hypothesis in result.root_cause_hypotheses:
         names = [c.concept_name for c in hypothesis.candidates[:3]]
-        print(f"  {hypothesis.gap_skill}: {', '.join(names)} ...")
+        print(f"  [{hypothesis.gap_kind.value}] {hypothesis.gap_skill}: {', '.join(names)} ...")
     if not result.root_cause_hypotheses:
-        print("  (none: the skill gaps are not in the knowledge graph)")
+        print("  (none)")
 
     targets = collect_concepts_to_assess(result.root_cause_hypotheses)
 

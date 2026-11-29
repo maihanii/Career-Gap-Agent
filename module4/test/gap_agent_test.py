@@ -173,7 +173,77 @@ def test_run_gap_analysis_end_to_end_without_llm():
     assert result.experience_gap.user_years == 0.5
     assert len(result.root_cause_hypotheses) == 1
 
-
 def test_cv_without_skills_is_rejected():
     with pytest.raises(ValueError, match="No skills"):
         run_gap_analysis(job(required_skills=["SQL"]), {"skills": []})
+
+def test_feedback_uses_whole_words():
+    result = analyze_gaps(
+        job(required_skills=["R"]),
+        ["Python"],
+        feedback=["Your profile lacks relevant experience"],
+    )
+    assert result.skill_gaps[0].status == GapStatus.POTENTIAL
+
+
+def test_feedback_matches_concept_alias():
+    result = analyze_gaps(
+        job(required_skills=["Statistics"]),
+        ["Python"],
+        feedback=["Lack of statistical analysis skills"],
+    )
+    assert result.skill_gaps[0].status == GapStatus.CONFIRMED
+
+def test_overlapping_jobs_counted_once_and_training_skipped():
+    experience = [
+        {"job_title": "Analyst", "start_date": "Jan 2023", "end_date": "Jan 2025"},
+        {"job_title": "Intern", "start_date": "Jun 2023", "end_date": "Jun 2024"},
+        {"job_title": "ML Bootcamp Trainee", "start_date": "2020-01", "end_date": "2021-01"},
+    ]
+    assert estimate_years_of_experience(experience) == 2.0
+
+
+def test_month_inside_word_is_ignored():
+    assert parse_date("Marketing 2021") == (2021, 1)
+    assert parse_date("Summer 2022") == (2022, 6)
+
+def test_computer_vision_cv_is_not_cross_validation():
+    from module3.concept_resolver import find_concepts_in_text
+    from module3.graph_store import get_graph
+
+    found = find_concepts_in_text(get_graph(), "Face detection CV project")
+    assert "cross_validation" not in found
+
+def test_career_adapter_builds_job_requirements():
+    from module4.career_adapter import job_from_career
+
+    career = {
+        "title": "Data Analyst",
+        "required_skills": [{"name": "SQL", "weight": 3}, "Python"],
+        "required_knowledge": ["Statistics"],
+        "optional_skills": ["Tableau"],
+    }
+    result = job_from_career(career)
+
+    assert result.job_title == "Data Analyst"
+    assert result.required_skills == ["SQL", "Python", "Statistics"]
+    assert result.preferred_skills == ["Tableau"]
+
+def test_claimed_skill_creates_hidden_gap():
+    cv = {"skills": ["Machine Learning", "Python"]}
+    result = run_gap_analysis(job(required_skills=["Machine Learning"]), cv)
+    hidden = [h for h in result.root_cause_hypotheses if h.gap_kind.value == "hidden"]
+
+    assert result.skills_to_verify == ["Machine Learning"]
+    assert hidden
+    assert all(not c.in_cv for c in hidden[0].candidates)
+
+
+def test_project_upgrades_evidence():
+    cv = {
+        "skills": ["Python"],
+        "projects": [{"name": "X", "technologies": ["Python"]}],
+    }
+    result = run_gap_analysis(job(required_skills=["Python"]), cv)
+
+    assert result.skills_to_verify == []

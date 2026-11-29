@@ -1,17 +1,11 @@
 .venv/
+.venv312-test/
 __pycache__/
 .pytest_cache/
 .env
 *.pyc
 *.db
-.venv312-test/
-
-
-.venv312-test/
+*.csv
 
 module2/chroma_db/
 module2/chroma_db_rebuilt/
-
-*.csv
-
-*.csv

@@ -31,13 +31,10 @@ GENERIC_SKILL_WEIGHT = 0.25
 CAREER_DIRECTION_TOP_N = 3
 MAX_SKILLS_FOR_SCORE = 15
 
-ALIGNMENT_DEBUG = True
+ALIGNMENT_DEBUG = False
 
-EVIDENCE_DEBUG_CAREERS = {
-    "market research analyst",
-    "predictive maintenance expert",
-    "data scientist",
-}
+# Add career titles here to print their evidence details while debugging.
+EVIDENCE_DEBUG_CAREERS: set[str] = set()
 
 GENERIC_SKILL_PHRASES = {
     "create solutions to problems",

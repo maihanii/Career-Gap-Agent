@@ -122,7 +122,6 @@
       "category": "math",
       "level": 3,
       "aliases": [
-        "distributions",
         "normal distribution",
         "random variables"
       ]
@@ -293,8 +292,7 @@
       "category": "ml",
       "level": 4,
       "aliases": [
-        "k-fold cross validation",
-        "cv"
+        "k-fold cross validation"
       ]
     },
     {

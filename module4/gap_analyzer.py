@@ -2,10 +2,9 @@
 
 import re
 from datetime import date
-
 import networkx as nx
 
-from module3.concept_resolver import resolve_concept
+from module3.concept_resolver import concept_labels, label_pattern, skill_key
 from module3.graph_store import get_graph
 from module4.schemas import (
     ExperienceGap,
@@ -14,13 +13,23 @@ from module4.schemas import (
     JobRequirements,
     SkillGap,
 )
+from module4.evidence import is_training_title
 
-MONTHS = {
+MONTH_PATTERN = re.compile(
+    r"\b("
+    r"jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|"
+    r"aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
+    r")\b"
+)
+
+MONTH_NUMBERS = {
     "jan": 1, "feb": 2, "mar": 3, "apr": 4, "may": 5, "jun": 6,
     "jul": 7, "aug": 8, "sep": 9, "oct": 10, "nov": 11, "dec": 12,
 }
 
-PRESENT_WORDS = ("present", "current", "now", "ongoing")
+SEASONS = {"spring": 3, "summer": 6, "fall": 9, "autumn": 9, "winter": 12}
+
+PRESENT_PATTERN = re.compile(r"\b(present|current|now|ongoing|today)\b")
 
 REQUIREMENT_WORDING = {
     "required": "required by the job",
@@ -37,7 +46,7 @@ def parse_date(text) -> tuple[int, int] | None:
 
     lowered = text.casefold()
 
-    if any(word in lowered for word in PRESENT_WORDS):
+    if PRESENT_PATTERN.search(lowered):
         today = date.today()
         return today.year, today.month
 
@@ -49,10 +58,16 @@ def parse_date(text) -> tuple[int, int] | None:
     year = int(year_match.group())
     month = 1
 
-    named = next((n for name, n in MONTHS.items() if name in lowered), None)
+    named = MONTH_PATTERN.search(lowered)
+    season = next(
+        (m for name, m in SEASONS.items() if re.search(rf"\b{name}\b", lowered)),
+        None,
+    )
 
     if named:
-        month = named
+        month = MONTH_NUMBERS[named.group(1)[:3]]
+    elif season:
+        month = season
     else:
         after = re.search(r"(?:19|20)\d{2}[-/](0?[1-9]|1[0-2])\b", lowered)
         before = re.search(r"\b(0?[1-9]|1[0-2])[-/](?:19|20)\d{2}", lowered)
@@ -64,19 +79,41 @@ def parse_date(text) -> tuple[int, int] | None:
     return year, month
 
 
+def _merge_intervals(intervals: list[tuple[int, int]]) -> int:
+    """Total months covered by intervals, counting overlaps once."""
+
+    total = 0
+    cur_start = cur_end = None
+
+    for start, end in sorted(intervals):
+        if cur_end is None or start > cur_end:
+            if cur_end is not None:
+                total += cur_end - cur_start
+            cur_start, cur_end = start, end
+        else:
+            cur_end = max(cur_end, end)
+
+    if cur_end is not None:
+        total += cur_end - cur_start
+
+    return total
+
+
 def estimate_years_of_experience(experience: list[dict]) -> float | None:
     """Approximate total years from CV experience items.
 
-    Returns None when no item has readable start and end dates, so the
-    system never claims a number it cannot support. Overlapping jobs are
-    counted twice, so treat the result as an estimate.
+    Overlapping jobs are counted once, and training items (courses,
+    bootcamps, tracks) are skipped. Internships count as experience.
+    Returns None when no item has readable start and end dates.
     """
 
-    total_months = 0
-    found = False
+    intervals = []
 
     for item in experience or []:
         if not isinstance(item, dict):
+            continue
+
+        if is_training_title(item.get("job_title")):
             continue
 
         start = parse_date(item.get("start_date"))
@@ -85,27 +122,16 @@ def estimate_years_of_experience(experience: list[dict]) -> float | None:
         if start is None or end is None:
             continue
 
-        months = (end[0] - start[0]) * 12 + (end[1] - start[1])
+        start_index = start[0] * 12 + start[1]
+        end_index = end[0] * 12 + end[1]
 
-        if months > 0:
-            total_months += months
-            found = True
+        if end_index > start_index:
+            intervals.append((start_index, end_index))
 
-    if not found:
+    if not intervals:
         return None
 
-    return round(total_months / 12, 1)
-
-
-def _skill_key(skill: str, graph: nx.DiGraph) -> tuple[str, str | None]:
-    """Return a comparison key and the concept id (if the skill is in the graph)."""
-
-    match = resolve_concept(graph, skill)
-
-    if match.concept_id:
-        return match.concept_id, match.concept_id
-
-    return skill.casefold().strip(), None
+    return round(_merge_intervals(intervals) / 12, 1)
 
 
 def find_skill_gaps(
@@ -121,7 +147,7 @@ def find_skill_gaps(
 
     graph = graph or get_graph()
 
-    user_keys = {_skill_key(skill, graph)[0] for skill in user_skills if skill}
+    user_keys = {skill_key(graph, skill)[0] for skill in user_skills if skill}
 
     requested = (
         [(s, "required") for s in job.required_skills]
@@ -137,7 +163,7 @@ def find_skill_gaps(
         if not skill or not skill.strip():
             continue
 
-        key, concept_id = _skill_key(skill, graph)
+        key, concept_id = skill_key(graph, skill)
 
         if key in seen:
             continue
@@ -182,24 +208,42 @@ def find_experience_gap(
 
     return ExperienceGap(required_years=required, user_years=user_years)
 
+def _gap_labels(gap: SkillGap, graph: nx.DiGraph) -> list[str]:
+    """The skill name plus every name of its concept, if it has one."""
+
+    labels = [gap.skill]
+
+    if gap.concept_id:
+        labels.extend(concept_labels(graph, gap.concept_id))
+
+    return labels
 
 def apply_rejection_feedback(
     gaps: list[SkillGap],
     feedback: list[str] | None,
+    graph: nx.DiGraph | None = None,
 ) -> tuple[list[str], list[str]]:
     """Separate confirmed reasons from potential factors.
 
     Confirmed reasons are the company's own words. A gap is marked
-    confirmed only if the feedback names that skill. Nothing is invented.
+    confirmed only if the feedback names that skill as a whole word
+    (or one of its concept's aliases). Nothing is invented.
     """
 
+    graph = graph or get_graph()
     feedback = [text.strip() for text in (feedback or []) if text and text.strip()]
     confirmed_reasons = list(feedback)
     potential_factors: list[str] = []
 
     for gap in gaps:
+        patterns = [label_pattern(label) for label in _gap_labels(gap, graph)]
+
         stated = next(
-            (text for text in feedback if gap.skill.casefold() in text.casefold()),
+            (
+                text
+                for text in feedback
+                if any(pattern.search(text) for pattern in patterns)
+            ),
             None,
         )
 
@@ -227,8 +271,12 @@ def analyze_gaps(
 ) -> GapAnalysisResult:
     """Compare a job with a user's profile."""
 
+    graph = graph or get_graph()
+
     matched, gaps = find_skill_gaps(job, user_skills, graph)
-    confirmed_reasons, potential_factors = apply_rejection_feedback(gaps, feedback)
+    confirmed_reasons, potential_factors = apply_rejection_feedback(
+        gaps, feedback, graph
+    )
 
     user_years = estimate_years_of_experience(experience or [])
     experience_gap = find_experience_gap(job, user_years)
