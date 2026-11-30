@@ -1,5 +1,0 @@
-pydantic>=2.0
-# optional
-langgraph        # workflow.py
-neo4j            # Neo4jGraphProvider
-pytest           # tests

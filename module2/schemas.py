@@ -41,12 +41,12 @@ class CareerMatchResult(BaseModel):
     matched_required_knowledge: list[str] = Field(default_factory=list)
     missing_required_knowledge: list[str] = Field(default_factory=list)
 
-    skills_score: float = Field(default=0.0, ge=0, le=100)
-    knowledge_score: float = Field(default=0.0, ge=0, le=100)
-    projects_score: float = Field(default=0.0, ge=0, le=100)
-    education_score: float = Field(default=0.0, ge=0, le=100)
-    experience_score: float = Field(default=0.0, ge=0, le=100)
-    career_direction_score: float = Field(default=0.0, ge=0, le=100)
+    skills_score: float | None = Field(default=None, ge=0, le=100)
+    knowledge_score: float | None = Field(default=None, ge=0, le=100)
+    projects_score: float | None = Field(default=None, ge=0, le=100)
+    education_score: float | None = Field(default=None, ge=0, le=100)
+    experience_score: float | None = Field(default=None, ge=0, le=100)
+    career_direction_score: float | None = Field(default=None, ge=0, le=100)
 
     explanation: str = ""
 

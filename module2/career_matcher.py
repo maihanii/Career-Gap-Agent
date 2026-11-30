@@ -29,7 +29,7 @@ SKILL_THRESHOLDS = {
 
 GENERIC_SKILL_WEIGHT = 0.25
 CAREER_DIRECTION_TOP_N = 3
-MAX_SKILLS_FOR_SCORE = 15
+MAX_SKILLS_FOR_SCORE = 20
 
 ALIGNMENT_DEBUG = False
 
@@ -1118,7 +1118,7 @@ def calculate_match(
 
     def as_percent(value):
         if value is None:
-            return 0.0
+            return None
 
         return round(
             float(value) * 100,

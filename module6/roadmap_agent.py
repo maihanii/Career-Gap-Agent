@@ -41,11 +41,6 @@ HOURS_PER_LEVEL_STEP = 15.0  # estimate when a skill has no resources
 MAX_RESOURCES_PER_SKILL = 3
 
 
-# ---------------------------------------------------------------------------
-# Reasons (the plan itself never depends on the LLM)
-# ---------------------------------------------------------------------------
-
-
 def explain_item(node: PlanNode) -> str:
     """Deterministic explanation (no LLM)."""
 
@@ -152,9 +147,10 @@ def schedule(
 
     for order, group in enumerate(_split_into_groups(items, capacity), start=1):
         hours = round(sum(item.est_hours for item in group), 1)
-        start_week = int(round(cumulative, 6) // hours_per_week) + 1
+        
+        start_week = math.floor(cumulative / hours_per_week) + 1
         cumulative += hours
-        end_week = max(start_week, math.ceil(round(cumulative / hours_per_week, 6)))
+        end_week = math.ceil(cumulative / hours_per_week)
 
         phases.append(
             Phase(
@@ -173,11 +169,6 @@ def schedule(
     total_weeks = phases[-1].end_week if phases else 0
 
     return phases, round(cumulative, 1), total_weeks
-
-
-# ---------------------------------------------------------------------------
-# Pipeline steps
-# ---------------------------------------------------------------------------
 
 
 def normalize_known(known_skills: dict[str, str] | None, graph: nx.DiGraph) -> dict[str, str]:
