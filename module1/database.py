@@ -51,7 +51,7 @@ class CV(Base):
 
 def initialize_database():
     """Create database tables if they do not exist."""
-    
+
     Base.metadata.create_all(get_engine())
 
 
@@ -94,22 +94,25 @@ def get_cv(cv_id: int):
             "created_at": cv.created_at.isoformat()
         }
 
-def get_all_cvs():
-    """Retrieve all CV profiles."""
+def get_all_cvs(limit: int = 20, offset: int = 0):
+    """Retrieve a page of CV summaries (no personal data)."""
 
     with Session(get_engine()) as session:
 
-        query = select(CV).order_by(CV.id.desc())
-        cvs = session.scalars(query).all()
+        query = (
+            select(CV)
+            .order_by(CV.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
 
         return [
             {
                 "id": cv.id,
                 "filename": cv.filename,
-                "extracted_data": cv.extracted_data,
-                "created_at": cv.created_at.isoformat()
+                "created_at": cv.created_at.isoformat(),
             }
-            for cv in cvs
+            for cv in session.scalars(query)
         ]
 
 def update_cv(cv_id: int, cv_data: dict):

@@ -30,7 +30,7 @@ def test_list_cvs(client, monkeypatch):
         {"id": 2, "filename": "Test_CV.pdf"}
     ]
 
-    monkeypatch.setattr(api, "get_all_cvs", lambda: fake_cvs)
+    monkeypatch.setattr(api, "get_all_cvs", lambda limit, offset: fake_cvs)
 
     response = client.get("/cv")
 

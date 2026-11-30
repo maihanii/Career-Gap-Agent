@@ -6,7 +6,7 @@ import logging
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
 import secrets
-from fastapi import FastAPI, UploadFile, File, HTTPException, Request
+from fastapi import FastAPI, UploadFile, File, HTTPException, Request, Query
 from fastapi.responses import JSONResponse
 
 from module1.database import (
@@ -49,14 +49,12 @@ PUBLIC_PATHS = {"/health", "/docs", "/openapi.json", "/redoc"}
 async def require_api_key(request: Request, call_next):
     """Every endpoint except /health and the docs needs the X-API-Key header."""
 
-    if request.url.path in PUBLIC_PATHS or os.getenv("AUTH_DISABLED") == "1":
-        return await call_next(request)
+    expected = os.getenv("API_KEY")
 
-    expected = os.getenv("API_KEY", "")
-    given = request.headers.get("X-API-Key", "")
-
-    if not expected or not secrets.compare_digest(given.encode(), expected.encode()):
-        return JSONResponse(status_code=401, content={"detail": "Invalid API key."})
+    if expected and request.url.path not in PUBLIC_PATHS:
+        given = request.headers.get("X-API-Key", "")
+        if not secrets.compare_digest(given, expected):
+            return JSONResponse(status_code=401, content={"detail": "Invalid API key."})
 
     return await call_next(request)
 
@@ -151,11 +149,14 @@ async def upload_cv(file: UploadFile = File(...)):
 
 
 @app.get("/cv")
-async def list_cvs():
-    """Return all saved CV profiles."""
+async def list_cvs(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+):
+    """Return a page of saved CV summaries."""
 
     try:
-        return await run_in_threadpool(get_all_cvs)
+        return await run_in_threadpool(get_all_cvs, limit, offset)
 
     except Exception:
         logger.exception("Could not retrieve CV profiles")
@@ -164,7 +165,6 @@ async def list_cvs():
             status_code=500,
             detail="Could not retrieve CV profiles."
         )
-
 
 @app.get("/cv/{cv_id}")
 async def get_cv_by_id(cv_id: int):
