@@ -10,6 +10,7 @@ import api
 
 @pytest.fixture
 def client(monkeypatch):
+    monkeypatch.delenv("API_KEY", raising=False)
     monkeypatch.setattr(api, "initialize_database", lambda: None)
 
     with TestClient(api.app) as test_client:

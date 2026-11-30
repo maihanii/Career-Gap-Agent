@@ -20,7 +20,6 @@ from module1.database import (
 from module1.profile_agent import process_cv_file
 from module1.schemas import CVSchema
 
-# Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 

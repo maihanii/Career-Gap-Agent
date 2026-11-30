@@ -1,0 +1,9 @@
+[project]
+name = "career-gap-agent"
+version = "0.1.0"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["module1", "module2", "module3", "module4", "module5", "module6", "tests"]
+python_files = ["test_*.py", "*_test.py"]
