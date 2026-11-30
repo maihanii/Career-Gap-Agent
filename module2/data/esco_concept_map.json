@@ -1,0 +1,26 @@
+{
+  "_note": "Reviewed by hand. Keys are ESCO phrases (lowercase); values are module3 concept ids. Never map 'ML (computer programming)' - it is a language, not machine learning.",
+  "map": {
+    "statistics": "statistics",
+    "apply statistical analysis techniques": "statistics",
+    "statistical modeling techniques": "statistics",
+    "python (computer programming)": "python",
+    "sql": "sql",
+    "use databases": "sql",
+    "use query languages": "sql",
+    "query languages": "sql",
+    "mysql": "sql",
+    "postgresql": "sql",
+    "sql server": "sql",
+    "perform data cleansing": "data_cleaning",
+    "normalise data": "data_cleaning",
+    "deliver visual presentation of data": "data_visualization",
+    "visual presentation techniques": "data_visualization",
+    "data visualisation software": "data_visualization",
+    "machine learning": "machine_learning",
+    "utilise machine learning": "machine_learning",
+    "build predictive models": "machine_learning",
+    "deep learning": "deep_learning",
+    "artificial neural networks": "neural_networks"
+  }
+}

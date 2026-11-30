@@ -6,6 +6,7 @@ from module1.ai_parser import parse_cv_with_ai
 from module1.skill_normalizer import normalize_skills
 from module1.schemas import CVSchema
 from module1.database import save_cv, get_cv, update_cv
+from module1.validator import filter_unsupported_skills
 
 def build_profile(
     file_path: str,
@@ -82,6 +83,11 @@ def build_profile(
         + profile_data["skills"]
         + training_topics
     )
+
+    supported, dropped = filter_unsupported_skills(profile_data["all_skills"], cv_text)
+    profile_data["all_skills"] = supported
+    profile_data["skills"] = [s for s in profile_data["skills"] if s in supported]
+    profile_data["validation"] = {"dropped_skills": dropped}
 
     filename = original_filename or os.path.basename(file_path)
 

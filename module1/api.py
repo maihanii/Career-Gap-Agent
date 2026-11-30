@@ -4,8 +4,10 @@ import os
 import tempfile
 import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, UploadFile, File, HTTPException
 from starlette.concurrency import run_in_threadpool
+import secrets
+from fastapi import FastAPI, UploadFile, File, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from module1.database import (
     initialize_database,
@@ -40,6 +42,22 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+
+PUBLIC_PATHS = {"/health", "/docs", "/openapi.json", "/redoc"}
+
+@app.middleware("http")
+async def require_api_key(request: Request, call_next):
+    """Every endpoint except /health and the docs needs the X-API-Key header."""
+
+    expected = os.getenv("API_KEY")
+
+    if expected and request.url.path not in PUBLIC_PATHS:
+        given = request.headers.get("X-API-Key", "")
+        if not secrets.compare_digest(given, expected):
+            return JSONResponse(status_code=401, content={"detail": "Invalid API key."})
+
+    return await call_next(request)
 
 @app.get("/health")
 def health_check():

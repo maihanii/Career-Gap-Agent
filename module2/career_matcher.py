@@ -33,7 +33,6 @@ MAX_SKILLS_FOR_SCORE = 20
 
 ALIGNMENT_DEBUG = False
 
-# Add career titles here to print their evidence details while debugging.
 EVIDENCE_DEBUG_CAREERS: set[str] = set()
 
 GENERIC_SKILL_PHRASES = {
@@ -720,7 +719,6 @@ def get_skill_score(
         required_docs,
     )
 
-    # Neither required nor optional skills are available.
     if not required_docs and not optional_docs:
         return None, [], [], [], []
 
@@ -730,7 +728,6 @@ def get_skill_score(
         evidence_thresholds,
     ) = build_skill_evidence(user_embeddings)
 
-    # Aggregate weights for normalized duplicate skills.
     required_weights = {}
 
     for item in (
@@ -810,7 +807,6 @@ def get_skill_score(
         )
     )
 
-    # Use whichever skill group is actually available.
     if required_score is None:
         score = optional_score
 
@@ -845,11 +841,9 @@ def score_keywords(
         )
     )
 
-    # Category data is unavailable, not a 50% match.
     if not keywords:
         return None
 
-    # Category exists, but user has no evidence.
     if not user_texts:
         return 0.0
 
@@ -864,15 +858,16 @@ def score_keywords(
     scores = []
 
     for index, keyword in enumerate(keywords):
-        # Exact phrase evidence.
+        short = esco_short_name(keyword)
+        
         if any(
             contains_phrase(text, keyword)
+            or (short and contains_phrase(text, short))
             for text in user_texts
         ):
             scores.append(1.0)
             continue
 
-        # No semantic evidence available.
         if similarities is None:
             scores.append(0.0)
             continue
@@ -881,7 +876,6 @@ def score_keywords(
             np.max(similarities[index])
         )
 
-        # soft_similarity already returns 0 below SEMANTIC_LOW
         scores.append(soft_similarity(best_similarity))
 
     if category == "career_direction_keyword":
@@ -897,6 +891,47 @@ def score_keywords(
             1.0,
         )
     )
+
+
+def esco_short_name(keyword):
+    """'Python (computer programming)' -> 'Python'.
+
+    Returns None for short results: 'ML (computer programming)' is a
+    language and must not match a CV's 'ML' (machine learning).
+    """
+
+    short = re.sub(r"\s*\([^)]*\)", "", keyword or "").strip()
+
+    if short == keyword or len(short) < 3:
+        return None
+
+    return short
+
+
+def combine_sections(user_embeddings, sections):
+    """Texts and vectors of several user sections, kept aligned."""
+
+    texts, vectors = [], []
+    all_have_vectors = True
+
+    for section in sections:
+        section_texts = user_embeddings["texts"].get(section) or []
+        section_vectors = user_embeddings["vectors"].get(section)
+
+        if not section_texts:
+            continue
+
+        texts.extend(section_texts)
+
+        if section_vectors is None:
+            all_have_vectors = False
+        else:
+            vectors.append(to_numpy(section_vectors))
+
+    if not vectors or not all_have_vectors:
+        return texts, None
+
+    return texts, np.vstack(vectors)
 
 
 def get_category_score(
@@ -925,7 +960,6 @@ CATEGORY_LABELS = {
 STRONG_SCORE = 0.5
 WEAK_SCORE = 0.35
 
-# Overall match percentage -> fit label (checked from top to bottom)
 FIT_LEVELS = [
     (50, "Strong fit"),
     (35, "Good fit"),
@@ -972,7 +1006,6 @@ def build_explanation(
         if score < WEAK_SCORE
     ][:2]
 
-    # The headline depends on the overall match, not on a single category
     parts = [f"{get_fit_label(match_percentage)} for {title}."]
 
     if strong:
@@ -1040,11 +1073,14 @@ def calculate_match(
         "projects",
     )
 
-    knowledge_score = get_category_score(
-        user_embeddings,
-        career_index,
+    knowledge_texts, knowledge_vectors = combine_sections(
+        user_embeddings, ("knowledge", "skills")
+    )
+    knowledge_score = score_keywords(
         "required_knowledge",
-        "knowledge",
+        knowledge_texts,
+        knowledge_vectors,
+        career_index,
     )
 
     experience_score = get_category_score(

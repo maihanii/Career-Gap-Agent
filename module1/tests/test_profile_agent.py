@@ -45,7 +45,7 @@ def test_build_profile_success(tmp_path, monkeypatch):
 
     # Mock external operations
     monkeypatch.setattr(profile_agent, "read_cv",
-                        lambda path: "Mai Python SQL English")
+                        lambda path: "Mai Python SQL sklearn Scikit-learn English")
 
     monkeypatch.setattr(profile_agent, "parse_cv_with_ai",
                         lambda text: {"skills": ["Python"]})
@@ -82,6 +82,27 @@ def test_build_profile_success(tmp_path, monkeypatch):
     assert saved_data["data"]["all_skills"] == [
         "sklearn", "Scikit-learn", "Python", "SQL"
     ]
+
+
+def test_build_profile_drops_skills_not_in_the_cv(tmp_path, monkeypatch):
+    cv_file = tmp_path / "test_cv.pdf"
+    cv_file.write_text("Test CV")
+
+    # FakeSchema returns sklearn / Scikit-learn, but this CV never mentions them.
+    monkeypatch.setattr(profile_agent, "read_cv", lambda path: "Mai Python SQL English")
+    monkeypatch.setattr(profile_agent, "parse_cv_with_ai", lambda text: {})
+    monkeypatch.setattr(profile_agent, "CVSchema", FakeSchema)
+
+    saved = {}
+    monkeypatch.setattr(profile_agent, "save_cv",
+                        lambda filename, cv_data: saved.update(cv_data) or 1)
+    monkeypatch.setattr(profile_agent, "get_cv", lambda cv_id: {"id": cv_id})
+
+    profile_agent.build_profile(str(cv_file))
+
+    assert saved["all_skills"] == ["Python", "SQL"]
+    assert saved["validation"]["dropped_skills"] == ["sklearn", "Scikit-learn"]
+
 
 def test_file_not_found():
     with pytest.raises(FileNotFoundError):
