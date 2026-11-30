@@ -2,7 +2,7 @@
 
 from langchain_core.messages import SystemMessage, HumanMessage
 
-from module1.llm_setup import llm
+from module1.llm_setup import get_llm
 from module1.skill_normalizer import normalize_skills
 from module4.schemas import JobRequirements
 
@@ -39,7 +39,7 @@ RULES:
 Return only data that conforms to JobRequirements.
 """
 
-    structured_llm = llm.with_structured_output(JobRequirements)
+    structured_llm = get_llm().with_structured_output(JobRequirements)
 
     response = structured_llm.invoke([
         SystemMessage(content=system_prompt),

@@ -8,6 +8,8 @@ def is_skill_supported(skill: str, cv_text: str, graph=None) -> bool:
     if not isinstance(skill, str) or not skill.strip():
         return False
 
+    cv_text = " ".join(cv_text.split()) 
+
     graph = graph if graph is not None else get_graph()
     labels = [skill]
     concept_id = skill_key(graph, skill)[1]
