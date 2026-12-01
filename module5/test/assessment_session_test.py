@@ -7,7 +7,6 @@ from module5.assessment_session import next_question, start_session, submit_answ
 from module5.question_bank import QuestionBankData, get_questions_for_concept
 from module5.schemas import Question
 
-
 def make_graph():
     return build_graph(
         KnowledgeGraphData(

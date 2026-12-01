@@ -31,9 +31,3 @@ def get_llm(model: str | None = None) -> ChatOpenAI:
         timeout=LLM_TIMEOUT_SECONDS,
         max_retries=LLM_MAX_RETRIES,
     )
-
-
-def __getattr__(name):
-    if name == "llm":
-        return get_llm()
-    raise AttributeError(name)

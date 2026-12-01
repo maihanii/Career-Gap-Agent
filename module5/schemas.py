@@ -7,7 +7,7 @@ class Question(BaseModel):
     """One multiple-choice question that tests one concept."""
 
     question_id: str
-    concept_id: str  # must match a concept in module3's graph
+    concept_id: str 
     text: str
     options: list[str] = Field(min_length=2)
     correct_index: int = Field(ge=0)
@@ -42,7 +42,7 @@ class ConceptResult(BaseModel):
 
 class AssessmentSession(BaseModel):
     cv_id: int | None = None
-    queue: list[str] = Field(default_factory=list)  # concept ids still to test
+    queue: list[str] = Field(default_factory=list)  
     answers: list[Answer] = Field(default_factory=list)
     results: dict[str, ConceptResult] = Field(default_factory=dict)
     finished: bool = False
@@ -53,7 +53,7 @@ class KnowledgeGap(BaseModel):
 
     concept_id: str
     concept_name: str
-    explains: list[str] = Field(default_factory=list)  # the gap skills it explains
+    explains: list[str] = Field(default_factory=list)  
     asked: int = 0
     correct: int = 0
 

@@ -34,7 +34,7 @@ class GeneratedQuestions(BaseModel):
 def generate_for_concept(concept) -> list[Question]:
     from langchain_core.messages import HumanMessage, SystemMessage
 
-    from module1.llm_setup import llm
+    from module1.llm_setup import get_llm
 
     system_prompt = f"""
 You write multiple-choice questions for a skills assessment.
@@ -52,7 +52,7 @@ RULES:
 7. explanation: one or two sentences on why the correct answer is right.
 """
 
-    response = llm.with_structured_output(GeneratedQuestions).invoke([
+    response = get_llm.with_structured_output(GeneratedQuestions).invoke([
         SystemMessage(content=system_prompt),
         HumanMessage(
             content=(

@@ -1,13 +1,12 @@
 """Map free-text skill names (from a CV or a job description) to concepts."""
 
 import re
-
 import networkx as nx
-
 from module3.schemas import ConceptMatch
 
 SEMANTIC_THRESHOLD = 0.80
 
+_SEMANTIC_CACHE_KEY = "_semantic_label_embeddings"
 
 def _normalize(text: str) -> str:
     text = re.sub(r"[^\w\s/+#.-]", " ", text.casefold())
@@ -82,10 +81,13 @@ def find_concepts_in_text(graph: nx.DiGraph, text: str) -> set[str]:
     return {cid for cid, pattern in patterns if pattern.search(normalized)}
 
 
-def skill_key(graph: nx.DiGraph, skill: str) -> tuple[str, str | None]:
+def skill_key(
+    graph: nx.DiGraph,
+    skill: str,
+) -> tuple[str, str | None]:
     """Comparison key and concept id. Two names for one concept share a key."""
 
-    match = resolve_concept(graph, skill)
+    match = resolve_concept(graph, skill, use_semantic=True)
 
     if match.concept_id:
         return match.concept_id, match.concept_id
@@ -131,24 +133,38 @@ def resolve_concept(
 def _semantic_match(graph: nx.DiGraph, text: str) -> ConceptMatch:
     from module2.semantic_matcher import encode_texts
 
-    labels = []
-    owners = []
+    cached = graph.graph.get(_SEMANTIC_CACHE_KEY)
 
-    for concept_id, attrs in graph.nodes(data=True):
-        concept = attrs["concept"]
+    if cached is None:
+        labels = []
+        owners = []
 
-        for label in [concept.name, *concept.aliases]:
-            labels.append(label)
-            owners.append(concept_id)
+        for concept_id, attrs in graph.nodes(data=True):
+            concept = attrs["concept"]
 
-    embeddings = encode_texts([text] + labels)
-    similarities = (embeddings[1:] @ embeddings[0]).tolist()
+            for label in [concept.name, *concept.aliases]:
+                labels.append(label)
+                owners.append(concept_id)
+
+        label_embeddings = encode_texts(labels)
+
+        cached = (owners, label_embeddings)
+        graph.graph[_SEMANTIC_CACHE_KEY] = cached
+
+    owners, label_embeddings = cached
+
+    query_embedding = encode_texts([text])[0]
+
+    similarities = (label_embeddings @ query_embedding).tolist()
 
     best = max(range(len(similarities)), key=similarities.__getitem__)
     score = float(similarities[best])
 
     if score < SEMANTIC_THRESHOLD:
-        return ConceptMatch(query=text, score=max(0.0, min(score, 1.0)))
+        return ConceptMatch(
+            query=text,
+            score=max(0.0, min(score, 1.0)),
+        )
 
     concept = graph.nodes[owners[best]]["concept"]
 
@@ -160,10 +176,9 @@ def _semantic_match(graph: nx.DiGraph, text: str) -> ConceptMatch:
         score=min(score, 1.0),
     )
 
-
 def resolve_concepts(
     graph: nx.DiGraph,
     texts: list[str],
-    use_semantic: bool = False,
+    use_semantic: bool = True,
 ) -> list[ConceptMatch]:
     return [resolve_concept(graph, text, use_semantic) for text in texts]

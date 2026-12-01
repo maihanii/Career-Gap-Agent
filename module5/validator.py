@@ -1,3 +1,4 @@
+
 """Turn assessment results into validated or rejected root-cause hypotheses."""
 
 from module4.schemas import GapStatus, RootCauseHypothesis
@@ -21,13 +22,19 @@ def apply_results(
             if result is not None and result.status in DECIDED:
                 candidate.status = result.status
 
-        statuses = [candidate.status for candidate in hypothesis.candidates]
+        skill_result = session.results.get(hypothesis.concept_id)
 
-        if GapStatus.VALIDATED in statuses:
-            hypothesis.status = GapStatus.VALIDATED
-        elif statuses and all(status == GapStatus.REJECTED for status in statuses):
-            hypothesis.status = GapStatus.REJECTED
-        # Otherwise some concepts were never tested: it stays suspected.
+        if skill_result is not None and skill_result.status in DECIDED:
+            hypothesis.status = skill_result.status
+        else:
+            statuses = [candidate.status for candidate in hypothesis.candidates]
+
+            if GapStatus.VALIDATED in statuses:
+                hypothesis.status = GapStatus.VALIDATED
+            elif statuses and all(
+                status == GapStatus.REJECTED for status in statuses
+            ):
+                hypothesis.status = GapStatus.REJECTED
 
     return updated
 
@@ -36,13 +43,27 @@ def build_report(
     hypotheses: list[RootCauseHypothesis],
     session: AssessmentSession,
 ) -> AssessmentReport:
-    """Summarize the assessment. Pass the hypotheses returned by apply_results."""
+    """Summarize the assessment."""
 
     gaps: dict[str, KnowledgeGap] = {}
     cleared: set[str] = set()
     untested: set[str] = set()
 
     for hypothesis in hypotheses:
+        skill_result = session.results.get(hypothesis.concept_id)
+
+        if skill_result is not None:
+            if skill_result.status == GapStatus.VALIDATED:
+                gaps[hypothesis.concept_id] = KnowledgeGap(
+                    concept_id=hypothesis.concept_id,
+                    concept_name=hypothesis.gap_skill,
+                    asked=skill_result.asked,
+                    correct=skill_result.correct,
+                )
+            elif skill_result.status == GapStatus.REJECTED:
+                cleared.add(hypothesis.gap_skill)
+
+        # Report prerequisite concepts.
         for candidate in hypothesis.candidates:
             if candidate.status == GapStatus.VALIDATED:
                 gap = gaps.get(candidate.concept_id)
@@ -71,7 +92,8 @@ def build_report(
         cv_id=session.cv_id,
         questions_asked=len(session.answers),
         knowledge_gaps=sorted(
-            gaps.values(), key=lambda g: (-len(g.explains), g.concept_name)
+            gaps.values(),
+            key=lambda g: (-len(g.explains), g.concept_name),
         ),
         cleared_concepts=sorted(cleared),
         untested_concepts=sorted(untested),

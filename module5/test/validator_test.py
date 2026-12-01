@@ -95,3 +95,21 @@ def test_report_groups_gaps_and_separates_untested():
     assert report.knowledge_gaps[0].explains == ["A/B Testing", "Hypothesis Testing"]
     assert report.cleared_concepts == ["Calculus"]
     assert report.untested_concepts == ["Probability"]
+
+
+def test_assessed_missing_skill_updates_hypothesis_status():
+    h = hypothesis(
+        "Deep Learning",
+        [candidate("neural_networks", "Neural Networks")],
+    )
+    h.concept_id = "deep_learning"
+
+    session = session_with({
+        "deep_learning": GapStatus.VALIDATED,
+        "neural_networks": GapStatus.REJECTED,
+    })
+
+    [result] = apply_results([h], session)
+
+    assert result.status == GapStatus.VALIDATED
+    assert result.candidates[0].status == GapStatus.REJECTED

@@ -4,7 +4,6 @@ from module2.cv_career_recommendation import get_career_recommendations
 DEFAULT_CV_ID = 9
 TOP_N = 10
 
-# Careers to locate in the full ranking, even if they are not in the top N
 WATCH_CAREERS = [
     "data scientist",
     "data analyst",
@@ -13,15 +12,20 @@ WATCH_CAREERS = [
     "artificial intelligence engineer",
 ]
 
+
 def print_career(rank, career):
     print(f"\n#{rank}  {career.title}  ->  {career.match_percentage:.2f}%")
+
+    def show_score(value):
+        return f"{value:.1f}" if value is not None else "N/A"
+
     print(
-        f"    skills={career.skills_score:.1f}  "
-        f"projects={career.projects_score:.1f}  "
-        f"knowledge={career.knowledge_score:.1f}  "
-        f"experience={career.experience_score:.1f}  "
-        f"education={career.education_score:.1f}  "
-        f"direction={career.career_direction_score:.1f}"
+        f"    skills={show_score(career.skills_score)}  "
+        f"projects={show_score(career.projects_score)}  "
+        f"knowledge={show_score(career.knowledge_score)}  "
+        f"experience={show_score(career.experience_score)}  "
+        f"education={show_score(career.education_score)}  "
+        f"direction={show_score(career.career_direction_score)}"
     )
     print(
         f"    required skills: {len(career.matched_required_skills)} matched, "
@@ -29,6 +33,7 @@ def print_career(rank, career):
     )
     print(f"    matched: {career.matched_required_skills[:8]}")
     print(f"    why: {career.explanation}")
+
 
 def main():
     cv_id = int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_CV_ID

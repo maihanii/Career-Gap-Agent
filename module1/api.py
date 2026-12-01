@@ -45,18 +45,24 @@ app = FastAPI(
 
 PUBLIC_PATHS = {"/health", "/docs", "/openapi.json", "/redoc"}
 
+
 @app.middleware("http")
 async def require_api_key(request: Request, call_next):
     """Every endpoint except /health and the docs needs the X-API-Key header."""
 
-    expected = os.getenv("API_KEY")
+    if request.url.path in PUBLIC_PATHS or os.getenv("AUTH_DISABLED") == "1":
+        return await call_next(request)
 
-    if expected and request.url.path not in PUBLIC_PATHS:
-        given = request.headers.get("X-API-Key", "")
-        if not secrets.compare_digest(given, expected):
-            return JSONResponse(status_code=401, content={"detail": "Invalid API key."})
+    expected = os.getenv("API_KEY", "")
+    given = request.headers.get("X-API-Key", "")
+
+    if not expected or not secrets.compare_digest(
+        given.encode("utf-8"), expected.encode("utf-8")
+    ):
+        return JSONResponse(status_code=401, content={"detail": "Invalid API key."})
 
     return await call_next(request)
+
 
 @app.get("/health")
 def health_check():

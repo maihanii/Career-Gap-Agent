@@ -11,7 +11,7 @@ def main():
     skill = sys.argv[1] if len(sys.argv) > 1 else "split testing"
 
     graph = get_graph()
-    match = resolve_concept(graph, skill)
+    match = resolve_concept(graph, skill, use_semantic=True)
 
     print(f"\nSkill you typed: {skill}")
 

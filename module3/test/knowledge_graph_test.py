@@ -125,3 +125,61 @@ def test_resolve_unknown_without_semantic():
     result = resolve_concept(graph, "underwater basket weaving")
     assert result.concept_id is None and result.method == "none"
     assert resolve_concept(graph, "   ").concept_id is None
+
+
+def test_resolve_unknown_with_semantic():
+    graph = get_graph()
+
+    result = resolve_concept(
+        graph,
+        "Predictive Modeling",
+        use_semantic=True,
+    )
+
+    assert result.concept_id is None
+    assert result.method == "none"
+    assert result.score < 0.80
+
+
+def test_resolve_semantic_match():
+    graph = get_graph()
+
+    result = resolve_concept(
+        graph,
+        "neural network models",
+        use_semantic=True,
+    )
+
+    assert result.concept_id == "neural_networks"
+    assert result.method == "semantic"
+    assert result.score >= 0.80
+
+
+def test_semantic_embeddings_are_cached():
+    graph = get_graph()
+
+    resolve_concept(
+        graph,
+        "neural network models",
+        use_semantic=True,
+    )
+
+    assert "_semantic_label_embeddings" in graph.graph
+
+    owners, embeddings = graph.graph["_semantic_label_embeddings"]
+
+    assert len(owners) == embeddings.shape[0]
+    assert embeddings.shape[1] == 1024
+
+
+def test_exact_match_does_not_need_semantic():
+    graph = get_graph()
+
+    result = resolve_concept(
+        graph,
+        "Python",
+        use_semantic=True,
+    )
+
+    assert result.concept_id == "python"
+    assert result.method == "exact"
