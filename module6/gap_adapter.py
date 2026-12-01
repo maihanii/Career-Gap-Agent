@@ -84,7 +84,7 @@ def weak_gap(
     return ValidatedGap(
         skill=concept_name,
         concept_id=concept_id,
-        current_level="beginner" if correct > 0 else "none",
+        current_level="none",
         target_level=WEAK_TARGET_LEVEL,
         severity=round(1 - score, 2),
         importance="required",

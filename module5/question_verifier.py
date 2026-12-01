@@ -1,8 +1,8 @@
-"""Check draft questions with a second LLM pass and flag suspicious ones.
 
-The LLM solves each question WITHOUT seeing the answer key. If it disagrees
-with the key, or says the question is unclear, the question is flagged for
-manual review. This only ranks what to review first; it is not a guarantee.
+"""Check assessment questions with a second LLM pass and flag suspicious ones.
+
+The LLM solves each question WITHOUT seeing the answer key.
+Disagreements and ambiguous questions are flagged for manual review.
 
     python -m module5.question_verifier
 """
@@ -13,8 +13,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from module5.question_bank import DATA_DIR
-from module5.question_generator import load_draft
+from module5.question_bank import BANK_PATH, DATA_DIR, load_bank
 from module5.schemas import Question
 
 REPORT_PATH = DATA_DIR / "question_review_report.json"
@@ -28,21 +27,10 @@ class SolveResult(BaseModel):
 
 
 def get_verifier_llm():
-    from module1.llm_setup import llm  # also loads .env
+    from module1.llm_setup import get_llm
 
     model = os.getenv("OPENROUTER_VERIFIER_MODEL")
-
-    if not model:
-        return llm
-
-    from langchain_openai import ChatOpenAI
-
-    return ChatOpenAI(
-        model=model,
-        base_url="https://openrouter.ai/api/v1",
-        api_key=os.getenv("OPENROUTER_API_KEY"),
-        temperature=0,
-    )
+    return get_llm(model=model) if model else get_llm()
 
 
 def verify_question(question: Question, llm) -> dict:
@@ -57,7 +45,8 @@ Give a one-sentence reason.
 """
 
     options_text = "\n".join(
-        f"{LETTERS[i]}. {option}" for i, option in enumerate(question.options)
+        f"{LETTERS[i]}. {option}"
+        for i, option in enumerate(question.options)
     )
 
     result = llm.with_structured_output(SolveResult).invoke([
@@ -76,6 +65,7 @@ Give a one-sentence reason.
         "ambiguous": result.ambiguous,
         "reason": result.reason,
         "status": "ok" if agrees and not result.ambiguous else "review",
+        "question_snapshot": question.model_dump(),
     }
 
 
@@ -93,29 +83,53 @@ def save_report(report: list[dict]) -> None:
 
 
 def main():
-    llm = get_verifier_llm()
+    # Load and validate the actual question bank.
+    bank = load_bank()
+    questions = bank.questions
 
-    questions = [Question.model_validate(q) for q in load_draft()]
+    if not questions:
+        print("The question bank is empty.")
+        return
+
+    print(f"Loaded {len(questions)} questions from: {BANK_PATH}")
+
     report = load_report()
-    done = {item["question_id"] for item in report}
+    done = {item["question_id"]: item for item in report}
+
+    llm = get_verifier_llm()
+    checked_now = 0
 
     for question in questions:
-        if question.question_id in done:
+        old_result = done.get(question.question_id)
+        current_snapshot = question.model_dump()
+
+        # Skip only if the saved result belongs to this exact question version.
+        if old_result and old_result.get("question_snapshot") == current_snapshot:
             continue
 
         print(f"Checking {question.question_id} ...")
 
         try:
-            report.append(verify_question(question, llm))
+            new_result = verify_question(question, llm)
         except Exception as error:
             print(f"  failed: {error}")
             continue
 
+        if old_result:
+            report[report.index(old_result)] = new_result
+        else:
+            report.append(new_result)
+
+        done[question.question_id] = new_result
+        checked_now += 1
         save_report(report)
 
     flagged = [item for item in report if item["status"] == "review"]
 
-    print(f"\nChecked {len(report)} questions, {len(flagged)} need review:\n")
+    print(
+        f"\nChecked {checked_now} questions in this run, "
+        f"{len(flagged)} need review in total:\n"
+    )
 
     for item in flagged:
         print(

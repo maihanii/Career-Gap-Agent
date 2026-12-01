@@ -1,3 +1,4 @@
+
 """Progress tracking and re-planning (used by Progress & Reassessment).
 
 - mark items as todo / in_progress / done, and see what to learn next,
@@ -6,9 +7,7 @@
 """
 
 from collections.abc import Callable
-
 import networkx as nx
-
 from module3.graph_store import get_graph
 from module6.dependency import gap_key, to_key
 from module6.resources import ResourceCatalog
@@ -45,7 +44,6 @@ def mark_progress(roadmap: Roadmap, skill: str, status: Status) -> bool:
         return False
 
     item.status = status
-
     return True
 
 
@@ -74,7 +72,11 @@ def next_up(roadmap: Roadmap) -> RoadmapItem | None:
         if item.status == "done":
             continue
 
-        pending = [key for key in item.depends_on if key in in_plan and key not in done]
+        pending = [
+            key
+            for key in item.depends_on
+            if key in in_plan and key not in done
+        ]
 
         if not pending:
             return item
@@ -89,11 +91,22 @@ def replan(
     catalog: ResourceCatalog | None = None,
     llm_call: Callable[[str], str] | None = None,
 ) -> Roadmap:
+    """Build a new roadmap while preserving completed and in-progress work."""
+
     graph = graph if graph is not None else get_graph()
 
-    gaps = {gap_key(graph, gap): gap.model_copy(deep=True) for gap in roadmap.gaps_snapshot}
+    gaps = {
+        gap_key(graph, gap): gap.model_copy(deep=True)
+        for gap in roadmap.gaps_snapshot
+    }
     known = dict(roadmap.known_skills_snapshot)
     completed = list(roadmap.completed_skills)
+
+    finished_keys = {
+        item.key
+        for item in roadmap.all_items()
+        if item.status == "done"
+    }
 
     def raise_known(key: str, level: str) -> None:
         if LEVEL_ORDER[level] > LEVEL_ORDER[known.get(key, "none")]:
@@ -124,6 +137,10 @@ def replan(
 
     for new_gap in result.new_gaps:
         key = gap_key(graph, new_gap)
+
+        if key in finished_keys:
+            continue
+
         current = gaps.get(key)
 
         if current is None:
@@ -164,7 +181,7 @@ def replan(
 
         known.pop(key, None)
 
-    return generate_roadmap(
+    new_roadmap = generate_roadmap(
         gaps=list(gaps.values()),
         known_skills=known,
         cv_id=roadmap.cv_id,
@@ -176,3 +193,16 @@ def replan(
         catalog=catalog,
         llm_call=llm_call,
     )
+
+    old_items = {
+        item.key: item
+        for item in roadmap.all_items()
+    }
+
+    for item in new_roadmap.all_items():
+        old_item = old_items.get(item.key)
+
+        if old_item and old_item.status == "in_progress":
+            item.status = "in_progress"
+
+    return new_roadmap

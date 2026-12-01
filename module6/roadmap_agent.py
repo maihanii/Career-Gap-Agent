@@ -107,19 +107,23 @@ def phase_title(order: int, items: list[RoadmapItem]) -> str:
     return f"Phase {order} - {label}: {names}"
 
 
-def _split_into_groups(items: list[RoadmapItem], capacity: float) -> list[list[RoadmapItem]]:
+def _split_into_groups(
+    items: list[RoadmapItem],
+    capacity: float,
+) -> list[list[RoadmapItem]]:
     groups = []
     current = []
     current_hours = 0.0
 
     for item in items:
-        current.append(item)
-        current_hours += item.est_hours
-
-        if current_hours >= capacity:
+        # Close the phase only after it reaches the target capacity.
+        if current and current_hours >= capacity:
             groups.append(current)
             current = []
             current_hours = 0.0
+
+        current.append(item)
+        current_hours += item.est_hours
 
     if current:
         groups.append(current)

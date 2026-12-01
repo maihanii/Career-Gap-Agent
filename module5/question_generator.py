@@ -52,7 +52,7 @@ RULES:
 7. explanation: one or two sentences on why the correct answer is right.
 """
 
-    response = get_llm.with_structured_output(GeneratedQuestions).invoke([
+    response = get_llm().with_structured_output(GeneratedQuestions).invoke([
         SystemMessage(content=system_prompt),
         HumanMessage(
             content=(

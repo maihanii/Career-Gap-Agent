@@ -1,3 +1,304 @@
 {
-  "resources": []
+  "resources": [
+    {
+      "resource_id": "python-beg",
+      "concept_id": "python",
+      "title": "Python Tutorial (official)",
+      "url": "https://docs.python.org/3/tutorial/",
+      "provider": "Python.org",
+      "level": "beginner",
+      "est_hours": 8,
+      "type": "docs"
+    },
+    {
+      "resource_id": "sql-beg",
+      "concept_id": "sql",
+      "title": "SQLBolt Interactive SQL Lessons",
+      "url": "https://sqlbolt.com/",
+      "provider": "SQLBolt",
+      "level": "beginner",
+      "est_hours": 6,
+      "type": "course"
+    },
+    {
+      "resource_id": "numpy-beg",
+      "concept_id": "numpy",
+      "title": "NumPy Quickstart and User Guide",
+      "url": "https://numpy.org/learn/",
+      "provider": "NumPy",
+      "level": "beginner",
+      "est_hours": 6,
+      "type": "docs"
+    },
+    {
+      "resource_id": "pandas-beg",
+      "concept_id": "pandas",
+      "title": "Getting Started Tutorials",
+      "url": "https://pandas.pydata.org/docs/getting_started/intro_tutorials/",
+      "provider": "pandas",
+      "level": "beginner",
+      "est_hours": 8,
+      "type": "docs"
+    },
+    {
+      "resource_id": "data-cleaning-int",
+      "concept_id": "data_cleaning",
+      "title": "Cleaning Data with pandas",
+      "url": "https://pandas.pydata.org/docs/user_guide/missing_data.html",
+      "provider": "pandas",
+      "level": "intermediate",
+      "est_hours": 6,
+      "type": "docs"
+    },
+    {
+      "resource_id": "data-viz-beg",
+      "concept_id": "data_visualization",
+      "title": "Matplotlib Tutorials",
+      "url": "https://matplotlib.org/stable/tutorials/index.html",
+      "provider": "Matplotlib",
+      "level": "beginner",
+      "est_hours": 7,
+      "type": "docs"
+    },
+    {
+      "resource_id": "calculus-beg",
+      "concept_id": "calculus",
+      "title": "Calculus 1",
+      "url": "https://www.khanacademy.org/math/calculus-1",
+      "provider": "Khan Academy",
+      "level": "beginner",
+      "est_hours": 12,
+      "type": "course"
+    },
+    {
+      "resource_id": "linear-algebra-beg",
+      "concept_id": "linear_algebra",
+      "title": "MIT OpenCourseWare: Linear Algebra",
+      "url": "https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/",
+      "provider": "MIT OpenCourseWare",
+      "level": "beginner",
+      "est_hours": 15,
+      "type": "course"
+    },
+    {
+      "resource_id": "basic-prob-beg",
+      "concept_id": "basic_probability",
+      "title": "Introduction to Probability",
+      "url": "https://stat110.hsites.harvard.edu/",
+      "provider": "Harvard Stat 110",
+      "level": "beginner",
+      "est_hours": 8,
+      "type": "course"
+    },
+    {
+      "resource_id": "conditional-prob-int",
+      "concept_id": "conditional_probability",
+      "title": "Conditional Probability and Independence",
+      "url": "https://www.khanacademy.org/math/statistics-probability/probability-library",
+      "provider": "Khan Academy",
+      "level": "intermediate",
+      "est_hours": 5,
+      "type": "course"
+    },
+    {
+      "resource_id": "prob-dist-int",
+      "concept_id": "probability_distributions",
+      "title": "Probability Distributions",
+      "url": "https://www.statlect.com/probability-distributions",
+      "provider": "Statlect",
+      "level": "intermediate",
+      "est_hours": 8,
+      "type": "book"
+    },
+    {
+      "resource_id": "probability-beg",
+      "concept_id": "probability",
+      "title": "Probability and Statistics",
+      "url": "https://www.khanacademy.org/math/statistics-probability",
+      "provider": "Khan Academy",
+      "level": "beginner",
+      "est_hours": 10,
+      "type": "course"
+    },
+    {
+      "resource_id": "desc-stats-beg",
+      "concept_id": "descriptive_statistics",
+      "title": "Introductory Statistics 2e",
+      "url": "https://openstax.org/details/books/introductory-statistics-2e",
+      "provider": "OpenStax",
+      "level": "beginner",
+      "est_hours": 8,
+      "type": "book"
+    },
+    {
+      "resource_id": "statistics-beg",
+      "concept_id": "statistics",
+      "title": "OpenIntro Statistics",
+      "url": "https://www.openintro.org/book/os/",
+      "provider": "OpenIntro",
+      "level": "beginner",
+      "est_hours": 12,
+      "type": "book"
+    },
+    {
+      "resource_id": "inferential-int",
+      "concept_id": "inferential_statistics",
+      "title": "Statistical Inference",
+      "url": "https://www.statlect.com/fundamentals-of-statistics",
+      "provider": "Statlect",
+      "level": "intermediate",
+      "est_hours": 10,
+      "type": "book"
+    },
+    {
+      "resource_id": "confidence-int",
+      "concept_id": "confidence_intervals",
+      "title": "Confidence Intervals",
+      "url": "https://openstax.org/books/introductory-statistics-2e/pages/8-introduction",
+      "provider": "OpenStax",
+      "level": "intermediate",
+      "est_hours": 5,
+      "type": "book"
+    },
+    {
+      "resource_id": "hyp-test-int",
+      "concept_id": "hypothesis_testing",
+      "title": "Significance Tests",
+      "url": "https://www.openintro.org/book/os/",
+      "provider": "OpenIntro",
+      "level": "intermediate",
+      "est_hours": 8,
+      "type": "book"
+    },
+    {
+      "resource_id": "experiment-design-int",
+      "concept_id": "experiment_design",
+      "title": "Designing Experiments",
+      "url": "https://www.openintro.org/book/os/",
+      "provider": "OpenIntro",
+      "level": "intermediate",
+      "est_hours": 6,
+      "type": "book"
+    },
+    {
+      "resource_id": "ab-testing-int",
+      "concept_id": "ab_testing",
+      "title": "A/B Testing Guide",
+      "url": "https://www.optimizely.com/optimization-glossary/ab-testing/",
+      "provider": "Optimizely",
+      "level": "intermediate",
+      "est_hours": 5,
+      "type": "article"
+    },
+    {
+      "resource_id": "bayes-int",
+      "concept_id": "bayesian_statistics",
+      "title": "Bayesian Statistics",
+      "url": "https://www.statlect.com/fundamentals-of-statistics/Bayesian-statistics",
+      "provider": "Statlect",
+      "level": "intermediate",
+      "est_hours": 8,
+      "type": "book"
+    },
+    {
+      "resource_id": "linear-reg-int",
+      "concept_id": "linear_regression",
+      "title": "Linear Models",
+      "url": "https://scikit-learn.org/stable/modules/linear_model.html",
+      "provider": "scikit-learn",
+      "level": "intermediate",
+      "est_hours": 6,
+      "type": "docs"
+    },
+    {
+      "resource_id": "logistic-reg-int",
+      "concept_id": "logistic_regression",
+      "title": "Logistic Regression",
+      "url": "https://scikit-learn.org/stable/modules/linear_model.html#logistic-regression",
+      "provider": "scikit-learn",
+      "level": "intermediate",
+      "est_hours": 6,
+      "type": "docs"
+    },
+    {
+      "resource_id": "ml-beg",
+      "concept_id": "machine_learning",
+      "title": "Machine Learning Crash Course",
+      "url": "https://developers.google.com/machine-learning/crash-course",
+      "provider": "Google",
+      "level": "beginner",
+      "est_hours": 12,
+      "type": "course"
+    },
+    {
+      "resource_id": "feature-eng-int",
+      "concept_id": "feature_engineering",
+      "title": "Feature Engineering",
+      "url": "https://developers.google.com/machine-learning/crash-course/feature-engineering",
+      "provider": "Google",
+      "level": "intermediate",
+      "est_hours": 5,
+      "type": "course"
+    },
+    {
+      "resource_id": "model-eval-int",
+      "concept_id": "model_evaluation",
+      "title": "Model Evaluation",
+      "url": "https://scikit-learn.org/stable/modules/model_evaluation.html",
+      "provider": "scikit-learn",
+      "level": "intermediate",
+      "est_hours": 6,
+      "type": "docs"
+    },
+    {
+      "resource_id": "cross-val-int",
+      "concept_id": "cross_validation",
+      "title": "Cross-validation",
+      "url": "https://scikit-learn.org/stable/modules/cross_validation.html",
+      "provider": "scikit-learn",
+      "level": "intermediate",
+      "est_hours": 5,
+      "type": "docs"
+    },
+    {
+      "resource_id": "regularization-int",
+      "concept_id": "regularization",
+      "title": "Regularization",
+      "url": "https://scikit-learn.org/stable/modules/linear_model.html#ridge-regression-and-classification",
+      "provider": "scikit-learn",
+      "level": "intermediate",
+      "est_hours": 5,
+      "type": "docs"
+    },
+    {
+      "resource_id": "gradient-descent-int",
+      "concept_id": "gradient_descent",
+      "title": "Gradient Descent",
+      "url": "https://developers.google.com/machine-learning/crash-course/reducing-loss/gradient-descent",
+      "provider": "Google",
+      "level": "intermediate",
+      "est_hours": 5,
+      "type": "course"
+    },
+    {
+      "resource_id": "neural-networks-int",
+      "concept_id": "neural_networks",
+      "title": "Neural Networks",
+      "url": "https://www.deeplearning.ai/courses/neural-networks-and-deep-learning/",
+      "provider": "DeepLearning.AI",
+      "level": "intermediate",
+      "est_hours": 10,
+      "type": "course"
+    },
+    {
+      "resource_id": "deep-learning-int",
+      "concept_id": "deep_learning",
+      "title": "Practical Deep Learning for Coders",
+      "url": "https://course.fast.ai/",
+      "provider": "fast.ai",
+      "level": "intermediate",
+      "est_hours": 12,
+      "type": "course"
+    }
+  ]
 }
