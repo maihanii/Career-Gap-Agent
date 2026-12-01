@@ -19,13 +19,12 @@ from module3.concept_resolver import skill_key
 from module3.graph_store import get_concept
 from module6.schemas import LEVEL_ORDER, PlanNode, ValidatedGap
 
-PREREQ_TARGET_LEVEL = "beginner"  # level we aim for in auto-added prerequisites
+PREREQ_TARGET_LEVEL = "beginner"  
 
-# Priority weights (sum to 1.0)
-W_SEVERITY = 0.40  # how bad the gap is
-W_IMPORTANCE = 0.25  # required vs preferred in the job
-W_CONFIDENCE = 0.10  # how sure we are about the gap
-W_FANOUT = 0.25  # how many other skills in the plan depend on it
+W_SEVERITY = 0.40  
+W_IMPORTANCE = 0.25  
+W_CONFIDENCE = 0.10  
+W_FANOUT = 0.25  
 
 IMPORTANCE_SCORE = {"required": 1.0, "preferred": 0.5}
 
@@ -66,7 +65,7 @@ def build_plan_nodes(
         key = gap_key(graph, gap)
 
         if _level_index(known, key) >= LEVEL_ORDER[gap.target_level]:
-            continue  # already reached the target (for example after a reassessment)
+            continue  
 
         start = gap.current_level
 
@@ -97,7 +96,7 @@ def build_plan_nodes(
         for prereq_id in sorted(graph.successors(key)):
             if prereq_id not in nodes:
                 if _level_index(known, prereq_id) >= LEVEL_ORDER[PREREQ_TARGET_LEVEL]:
-                    continue  # the user already knows this prerequisite
+                    continue  
 
                 concept = get_concept(graph, prereq_id)
 
@@ -157,7 +156,6 @@ def compute_priorities(nodes: dict[str, PlanNode]) -> None:
             importance = IMPORTANCE_SCORE[node.gap.importance]
             confidence = node.gap.confidence
         else:
-            # A prerequisite is as urgent as the most urgent gap that needs it.
             needed_by = [nodes[d].gap for d in reached[key] if nodes[d].gap]
             severity = max((g.severity for g in needed_by), default=0.5)
             importance = max((IMPORTANCE_SCORE[g.importance] for g in needed_by), default=0.5)
@@ -196,7 +194,6 @@ def order_nodes(nodes: dict[str, PlanNode]) -> tuple[list[PlanNode], list[str]]:
     warnings: list[str] = []
 
     if len(ordered) < len(nodes):
-        # Only possible if the graph has a cycle (module3 normally refuses those).
         placed = {node.key for node in ordered}
         rest = sorted(
             (node for key, node in nodes.items() if key not in placed),

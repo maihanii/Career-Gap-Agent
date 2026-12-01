@@ -24,7 +24,7 @@ from module6.schemas import (
 
 TARGET_LEVEL = {"required": "intermediate", "preferred": "beginner"}
 SEVERITY = {"required": 0.8, "preferred": 0.5}
-CONFIRMED_SEVERITY = 1.0  # the company named this skill in its rejection feedback
+CONFIRMED_SEVERITY = 1.0  
 
 WEAK_TARGET_LEVEL = "intermediate"
 KNOWN_AFTER_ASSESSMENT = "intermediate"

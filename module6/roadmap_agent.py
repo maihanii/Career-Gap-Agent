@@ -36,8 +36,8 @@ from module6.schemas import (
     ValidatedGap,
 )
 
-MIN_CONFIDENCE = 0.5  # gaps below this are not "validated" and are skipped
-HOURS_PER_LEVEL_STEP = 15.0  # estimate when a skill has no resources
+MIN_CONFIDENCE = 0.5  
+HOURS_PER_LEVEL_STEP = 15.0  
 MAX_RESOURCES_PER_SKILL = 3
 
 
@@ -107,11 +107,6 @@ def phase_title(order: int, items: list[RoadmapItem]) -> str:
     return f"Phase {order} - {label}: {names}"
 
 
-# ---------------------------------------------------------------------------
-# Phases
-# ---------------------------------------------------------------------------
-
-
 def _split_into_groups(items: list[RoadmapItem], capacity: float) -> list[list[RoadmapItem]]:
     groups = []
     current = []
@@ -122,7 +117,6 @@ def _split_into_groups(items: list[RoadmapItem], capacity: float) -> list[list[R
         current_hours += item.est_hours
 
         if current_hours >= capacity:
-            # The phase is full (it may go slightly over): close it.
             groups.append(current)
             current = []
             current_hours = 0.0
@@ -148,7 +142,7 @@ def schedule(
     for order, group in enumerate(_split_into_groups(items, capacity), start=1):
         hours = round(sum(item.est_hours for item in group), 1)
         
-        start_week = math.floor(cumulative / hours_per_week) + 1
+        start_week = math.ceil(cumulative / hours_per_week) + 1
         cumulative += hours
         end_week = math.ceil(cumulative / hours_per_week)
 
@@ -209,11 +203,35 @@ def prepare_gaps(
             best[key] = gap.model_copy(deep=True)
             continue
 
-        # Same skill twice (for example missing in the job AND weak in the
-        # assessment): keep the more severe one, but keep all the evidence.
-        keep, other = (gap, current) if gap.severity > current.severity else (current, gap)
-        merged = keep.model_copy(deep=True)
-        merged.evidence += [e for e in other.evidence if e not in merged.evidence]
+        merged = current.model_copy(deep=True)
+
+        merged.severity = max(current.severity, gap.severity)
+        merged.confidence = max(current.confidence, gap.confidence)
+
+        merged.importance = (
+            "required"
+            if "required" in (current.importance, gap.importance)
+            else "preferred"
+        )
+
+        merged.target_level = max(
+            (current.target_level, gap.target_level),
+            key=lambda level: LEVEL_ORDER[level],
+        )
+
+        merged.current_level = max(
+            (current.current_level, gap.current_level),
+            key=lambda level: LEVEL_ORDER[level],
+        )
+
+        merged.gap_type = (
+            "weak"
+            if "weak" in (current.gap_type, gap.gap_type)
+            else "missing"
+        )
+
+        merged.evidence = list(dict.fromkeys(current.evidence + gap.evidence))
+
         best[key] = merged
 
     return list(best.values()), warnings

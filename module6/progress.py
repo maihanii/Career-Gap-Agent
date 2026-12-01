@@ -30,7 +30,7 @@ def find_item(roadmap: Roadmap, skill: str) -> RoadmapItem | None:
     wanted = skill.strip().casefold()
 
     for item in roadmap.all_items():
-        if item.key == skill or item.skill.casefold() == wanted:
+        if item.key.casefold() == wanted or item.skill.casefold() == wanted:
             return item
 
     return None
@@ -99,7 +99,6 @@ def replan(
         if LEVEL_ORDER[level] > LEVEL_ORDER[known.get(key, "none")]:
             known[key] = level
 
-    # 1. Items the user finished count as known at their target level.
     for item in roadmap.all_items():
         if item.status == "done":
             raise_known(item.key, item.target_level)
@@ -107,11 +106,9 @@ def replan(
             if item.skill not in completed:
                 completed.append(item.skill)
 
-    # 2. Fresh assessment results.
     for update in result.skill_updates:
         raise_known(to_key(graph, update.skill), update.new_level)
 
-    # 3. Drop the gaps that are now closed, lift the starting level of the rest.
     for key in list(gaps):
         gap = gaps[key]
         level = known.get(key, "none")
@@ -125,10 +122,46 @@ def replan(
         elif LEVEL_ORDER[level] > LEVEL_ORDER[gap.current_level]:
             gap.current_level = level
 
-    # 4. New gaps found by the reassessment.
     for new_gap in result.new_gaps:
         key = gap_key(graph, new_gap)
-        gaps[key] = new_gap
+        current = gaps.get(key)
+
+        if current is None:
+            gaps[key] = new_gap.model_copy(deep=True)
+        else:
+            merged = current.model_copy(deep=True)
+
+            merged.severity = max(current.severity, new_gap.severity)
+            merged.confidence = max(current.confidence, new_gap.confidence)
+
+            merged.importance = (
+                "required"
+                if "required" in (current.importance, new_gap.importance)
+                else "preferred"
+            )
+
+            merged.target_level = max(
+                (current.target_level, new_gap.target_level),
+                key=lambda level: LEVEL_ORDER[level],
+            )
+
+            merged.current_level = max(
+                (current.current_level, new_gap.current_level),
+                key=lambda level: LEVEL_ORDER[level],
+            )
+
+            merged.gap_type = (
+                "weak"
+                if "weak" in (current.gap_type, new_gap.gap_type)
+                else "missing"
+            )
+
+            merged.evidence = list(
+                dict.fromkeys(current.evidence + new_gap.evidence)
+            )
+
+            gaps[key] = merged
+
         known.pop(key, None)
 
     return generate_roadmap(
