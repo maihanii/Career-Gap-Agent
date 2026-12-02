@@ -51,6 +51,7 @@ class CV(Base):
 
 def initialize_database():
     from RAG_module7 import memory_store
+    from module5 import assessment_store
 
     Base.metadata.create_all(get_engine())
 

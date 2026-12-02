@@ -32,22 +32,21 @@ def validate_bank(data: QuestionBankData, graph: nx.DiGraph) -> None:
             )
 
 
+
 def load_bank(
     path: str | Path | None = None,
     graph: nx.DiGraph | None = None,
 ) -> QuestionBankData:
-    if path is None:
+    if path is not None:
+        file_path = Path(path)
+    else:
         configured_path = os.getenv("QUESTION_BANK_PATH")
 
-        if not configured_path:
-            raise RuntimeError(
-                "QUESTION_BANK_PATH is not configured. "
-                "Set it to the private question_bank.json location."
-            )
-
-        file_path = Path(configured_path)
-    else:
-        file_path = Path(path)
+        file_path = (
+            Path(configured_path)
+            if configured_path
+            else Path(__file__).parent / "data" / "question_bank.json"
+        )
 
     if not file_path.is_file():
         raise FileNotFoundError(f"Question bank not found: {file_path}")
@@ -59,6 +58,7 @@ def load_bank(
     validate_bank(data, graph if graph is not None else get_graph())
 
     return data
+
 
 
 @lru_cache(maxsize=1)

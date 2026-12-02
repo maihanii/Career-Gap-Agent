@@ -31,6 +31,7 @@ from RAG_module7.schemas import UserMemory, MemoryEvent
 from RAG_module7.rag_pipeline import build_rag_context
 from sqlalchemy.orm import Session
 from module1.database import get_engine
+from module5.assessment_store import save_flow, get_flow_data
 
 
 class Flow(BaseModel):
@@ -39,9 +40,6 @@ class Flow(BaseModel):
     cv_id: int
     analysis: GapAnalysisResult
     session: AssessmentSession
-
-
-FLOWS: dict[str, Flow] = {}
 
 
 class PublicQuestion(BaseModel):
@@ -65,12 +63,12 @@ def public(question: Question | None) -> PublicQuestion | None:
 
 
 def get_flow(flow_id: str) -> Flow:
-    flow = FLOWS.get(flow_id)
+    data = get_flow_data(flow_id)
 
-    if flow is None:
+    if data is None:
         raise HTTPException(status_code=404, detail="Unknown flow_id.")
 
-    return flow
+    return Flow.model_validate(data)
 
 
 @app.get("/careers/{cv_id}")
@@ -163,10 +161,16 @@ async def gap(request: GapRequest):
 
     flow_id = uuid.uuid4().hex
 
-    FLOWS[flow_id] = Flow(
-        cv_id=request.cv_id,
-        analysis=analysis,
-        session=session,
+    flow = Flow(
+    cv_id=request.cv_id,
+    analysis=analysis,
+    session=session,
+    )
+
+    save_flow(
+        flow_id,
+        request.cv_id,
+        flow.model_dump(mode="json"),
     )
 
     return {
@@ -205,6 +209,12 @@ async def answer(flow_id: str, request: AnswerRequest):
         flow.session,
         question,
         request.chosen_index,
+    )
+
+    save_flow(
+        flow_id,
+        flow.cv_id,
+        flow.model_dump(mode="json"),
     )
 
     upcoming = next_question(flow.session)

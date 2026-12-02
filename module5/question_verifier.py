@@ -1,4 +1,3 @@
-
 """Check assessment questions with a second LLM pass and flag suspicious ones.
 
 The LLM solves each question WITHOUT seeing the answer key.
@@ -30,13 +29,11 @@ class SolveResult(BaseModel):
 def get_report_path() -> Path:
     configured_path = os.getenv("QUESTION_REVIEW_REPORT_PATH")
 
-    if not configured_path:
-        raise RuntimeError(
-            "QUESTION_REVIEW_REPORT_PATH is not configured. "
-            "Set it to a private question_review_report.json location."
-        )
-
-    return Path(configured_path)
+    return (
+        Path(configured_path)
+        if configured_path
+        else Path(__file__).parent / "data" / "question_review_report.json"
+    )
 
 
 def get_verifier_llm():

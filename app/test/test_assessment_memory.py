@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from app.main import app, FLOWS, Flow
+from app.main import app, Flow
 from module4.schemas import (
     GapAnalysisResult,
     RootCauseHypothesis,
@@ -71,56 +71,58 @@ def test_completed_assessment_is_saved_to_memory(monkeypatch):
         ],
     )
 
-    FLOWS[flow_id] = Flow(
+    flow = Flow(
         cv_id=99991,
         analysis=analysis,
         session=session,
     )
+
+    flow_data = flow.model_dump(mode="json")
 
     memory = UserMemory(
         cv_id=99991,
         target_career="Data Scientist",
     )
 
-    try:
-        with (
-            patch(
-                "app.main.next_question",
-                side_effect=[question, None],
-            ),
-            patch("app.main.submit_answer") as submit,
-            patch("app.main.retrieve_memory", return_value=memory),
-            patch("app.main.save_memory") as save,
-            patch("app.main.add_memory_event") as add_event,
-        ):
-            submit.return_value = Answer(
-                question_id="q1",
-                concept_id="statistics",
-                chosen_index=0,
-                is_correct=True,
-            )
+    with (
+        patch("app.main.get_flow_data", return_value=flow_data),
+        patch("app.main.save_flow") as save_flow,
+        patch(
+            "app.main.next_question",
+            side_effect=[question, None],
+        ),
+        patch("app.main.submit_answer") as submit,
+        patch("app.main.retrieve_memory", return_value=memory),
+        patch("app.main.save_memory") as save,
+        patch("app.main.add_memory_event") as add_event,
+    ):
+        submit.return_value = Answer(
+            question_id="q1",
+            concept_id="statistics",
+            chosen_index=0,
+            is_correct=True,
+        )
 
-            response = client.post(
-                f"/flows/{flow_id}/answer",
-                json={"question_id": "q1", "chosen_index": 0},
-            )
+        response = client.post(
+            f"/flows/{flow_id}/answer",
+            json={"question_id": "q1", "chosen_index": 0},
+        )
 
-        assert response.status_code == 200, response.text
-        assert "report" in response.json()
+    assert response.status_code == 200, response.text
+    assert "report" in response.json()
 
-        save.assert_called_once()
-        saved_memory = save.call_args.args[0]
+    save_flow.assert_called_once()
 
-        assert saved_memory.cv_id == 99991
-        assert saved_memory.target_career == "Data Scientist"
-        assert saved_memory.assessment_summary["questions_asked"] == 1
+    save.assert_called_once()
+    saved_memory = save.call_args.args[0]
 
-        add_event.assert_called_once()
-        event = add_event.call_args.args[0]
-        assert event.event_type == "assessment_completed"
+    assert saved_memory.cv_id == 99991
+    assert saved_memory.target_career == "Data Scientist"
+    assert saved_memory.assessment_summary["questions_asked"] == 1
 
-    finally:
-        FLOWS.pop(flow_id, None)
+    add_event.assert_called_once()
+    event = add_event.call_args.args[0]
+    assert event.event_type == "assessment_completed"
 
 
 def test_reassessment_is_saved_to_memory(monkeypatch):
@@ -147,11 +149,13 @@ def test_reassessment_is_saved_to_memory(monkeypatch):
         job_title="Data Scientist",
     )
 
-    FLOWS[flow_id] = Flow(
+    flow = Flow(
         cv_id=99994,
         analysis=analysis,
         session=session,
     )
+
+    flow_data = flow.model_dump(mode="json")
 
     memory = UserMemory(
         cv_id=99994,
@@ -159,36 +163,35 @@ def test_reassessment_is_saved_to_memory(monkeypatch):
         assessment_summary={"previous_assessment": True},
     )
 
-    try:
-        with (
-            patch(
-                "app.main.next_question",
-                side_effect=[question, None],
-            ),
-            patch("app.main.submit_answer") as submit,
-            patch("app.main.retrieve_memory", return_value=memory),
-            patch("app.main.save_memory") as save,
-            patch("app.main.add_memory_event") as add_event,
-        ):
-            submit.return_value = Answer(
-                question_id="q2",
-                concept_id="statistics",
-                chosen_index=0,
-                is_correct=True,
-            )
+    with (
+        patch("app.main.get_flow_data", return_value=flow_data),
+        patch("app.main.save_flow") as save_flow,
+        patch(
+            "app.main.next_question",
+            side_effect=[question, None],
+        ),
+        patch("app.main.submit_answer") as submit,
+        patch("app.main.retrieve_memory", return_value=memory),
+        patch("app.main.save_memory") as save,
+        patch("app.main.add_memory_event") as add_event,
+    ):
+        submit.return_value = Answer(
+            question_id="q2",
+            concept_id="statistics",
+            chosen_index=0,
+            is_correct=True,
+        )
 
-            response = client.post(
-                f"/flows/{flow_id}/answer",
-                json={"question_id": "q2", "chosen_index": 0},
-            )
+        response = client.post(
+            f"/flows/{flow_id}/answer",
+            json={"question_id": "q2", "chosen_index": 0},
+        )
 
-        assert response.status_code == 200, response.text
+    assert response.status_code == 200, response.text
+    save_flow.assert_called_once()
 
-        saved_memory = save.call_args.args[0]
-        assert saved_memory.assessment_summary["questions_asked"] == 0
+    saved_memory = save.call_args.args[0]
+    assert saved_memory.assessment_summary["questions_asked"] == 0
 
-        event = add_event.call_args.args[0]
-        assert event.event_type == "reassessment_completed"
-
-    finally:
-        FLOWS.pop(flow_id, None)
+    event = add_event.call_args.args[0]
+    assert event.event_type == "reassessment_completed"
