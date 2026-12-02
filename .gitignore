@@ -9,3 +9,7 @@ __pycache__/
 
 module2/chroma_db/
 module2/chroma_db_rebuilt/
+
+# Private assessment data
+module5/data/question_bank.json
+module5/data/question_review_report.json

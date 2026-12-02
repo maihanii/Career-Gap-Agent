@@ -4,19 +4,20 @@
 The LLM solves each question WITHOUT seeing the answer key.
 Disagreements and ambiguous questions are flagged for manual review.
 
+Run:
     python -m module5.question_verifier
 """
 
 import json
 import os
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel
 
-from module5.question_bank import BANK_PATH, DATA_DIR, load_bank
+from module5.question_bank import load_bank
 from module5.schemas import Question
 
-REPORT_PATH = DATA_DIR / "question_review_report.json"
 LETTERS = "ABCD"
 
 
@@ -24,6 +25,18 @@ class SolveResult(BaseModel):
     answer: Literal["A", "B", "C", "D"]
     ambiguous: bool
     reason: str
+
+
+def get_report_path() -> Path:
+    configured_path = os.getenv("QUESTION_REVIEW_REPORT_PATH")
+
+    if not configured_path:
+        raise RuntimeError(
+            "QUESTION_REVIEW_REPORT_PATH is not configured. "
+            "Set it to a private question_review_report.json location."
+        )
+
+    return Path(configured_path)
 
 
 def get_verifier_llm():
@@ -69,31 +82,33 @@ Give a one-sentence reason.
     }
 
 
-def load_report() -> list[dict]:
-    if not REPORT_PATH.is_file():
+def load_report(path: Path) -> list[dict]:
+    if not path.is_file():
         return []
 
-    with REPORT_PATH.open("r", encoding="utf-8") as file:
+    with path.open("r", encoding="utf-8") as file:
         return json.load(file)
 
 
-def save_report(report: list[dict]) -> None:
-    with REPORT_PATH.open("w", encoding="utf-8") as file:
+def save_report(report: list[dict], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    with path.open("w", encoding="utf-8") as file:
         json.dump(report, file, indent=2, ensure_ascii=False)
 
 
 def main():
-    # Load and validate the actual question bank.
     bank = load_bank()
     questions = bank.questions
+    report_path = get_report_path()
 
     if not questions:
         print("The question bank is empty.")
         return
 
-    print(f"Loaded {len(questions)} questions from: {BANK_PATH}")
+    print(f"Loaded {len(questions)} questions.")
 
-    report = load_report()
+    report = load_report(report_path)
     done = {item["question_id"]: item for item in report}
 
     llm = get_verifier_llm()
@@ -103,7 +118,6 @@ def main():
         old_result = done.get(question.question_id)
         current_snapshot = question.model_dump()
 
-        # Skip only if the saved result belongs to this exact question version.
         if old_result and old_result.get("question_snapshot") == current_snapshot:
             continue
 
@@ -122,7 +136,7 @@ def main():
 
         done[question.question_id] = new_result
         checked_now += 1
-        save_report(report)
+        save_report(report, report_path)
 
     flagged = [item for item in report if item["status"] == "review"]
 
