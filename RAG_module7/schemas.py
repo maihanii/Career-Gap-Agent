@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 from typing import Any, Literal
 
@@ -39,7 +38,6 @@ class RetrievedDocument(BaseModel):
     content: str
     source: str
     metadata: dict[str, Any] = Field(default_factory=dict)
-
 
 class RAGResponse(BaseModel):
     question: str

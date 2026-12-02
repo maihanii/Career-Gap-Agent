@@ -5,7 +5,6 @@ from RAG_module7.schemas import RetrievedDocument
 
 DATA_PATH = Path(__file__).resolve().parent / "data" / "knowledge_base.json"
 
-
 @lru_cache(maxsize=1)
 def load_knowledge_base() -> list[RetrievedDocument]:
     if not DATA_PATH.exists():

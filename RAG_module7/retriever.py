@@ -15,7 +15,6 @@ from module3.knowledge_agent import get_root_cause_candidates
 def _tokenize(text: str) -> set[str]:
     return set(re.findall(r"\b\w+\b", text.casefold()))
 
-
 @lru_cache(maxsize=1)
 def _build_index_lookup():
     """Build the ESCO embedding index lookup once."""
@@ -36,7 +35,6 @@ def _build_index_lookup():
                 )
 
     return lookup
-
 
 
 def _retrieve_learning_resources(query: str):
@@ -100,8 +98,6 @@ def _retrieve_learning_resources(query: str):
     return sorted(results, key=lambda item: item[0], reverse=True)
 
 
-
-
 def _retrieve_career_knowledge(
     query: str,
     top_k: int,
@@ -155,6 +151,14 @@ def _retrieve_career_knowledge(
     results = []
     seen_documents = set()
 
+    stop_words = {
+    "how", "what", "why", "when", "where",
+    "is", "are", "the", "a", "an", "and",
+    "or", "of", "to", "in", "for", "with",
+    "do", "does", "i", "we", "you", "it",
+    "my", "me"
+    }
+
     for position in positions:
         index = int(candidate_indices[position])
         score = float(similarities[position])
@@ -164,8 +168,8 @@ def _retrieve_career_knowledge(
 
         career_index, career, category, content = lookup[index]
 
-        query_terms = _tokenize(query)
-        content_terms = _tokenize(content)
+        query_terms = _tokenize(query) - stop_words
+        content_terms = _tokenize(content) - stop_words
 
         if len(query_terms & content_terms) < 2:
             continue
@@ -261,17 +265,22 @@ def retrieve_documents(
     graph_results = _retrieve_graph_knowledge(query)
 
     
-    results = resource_results + career_results
+    has_graph = bool(graph_results)
+    content_slots = top_k - int(has_graph)
 
-    results.sort(key=lambda item: item[0], reverse=True)
+    selected = resource_results[:min(3, content_slots)]
 
-    if graph_results and top_k > 0:
-        selected = results[:top_k - 1]
-        selected.append((0.5, graph_results[0]))
-    else:
-        selected = results[:top_k]
+    remaining = content_slots - len(selected)
+    selected += career_results[:min(1, remaining)]
 
-    selected.sort(key=lambda item: item[0], reverse=True)
+    remaining = content_slots - len(selected)
+    selected += career_results[1:1 + remaining]
+
+    remaining = content_slots - len(selected)
+    selected += resource_results[3:3 + remaining]
+
+    if has_graph:
+        selected.append((0.0, graph_results[0]))
 
     return [document for _, document in selected]
 

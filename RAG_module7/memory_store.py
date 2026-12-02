@@ -43,22 +43,50 @@ class RoadmapRecord(Base):
     )
     
 
-def save_memory(memory: UserMemory) -> None:
-    with Session(get_engine()) as session:
+def save_memory(
+    memory: UserMemory,
+    session: Session | None = None,
+) -> None:
+    if session is not None:
         record = session.get(UserMemoryRecord, memory.cv_id)
 
         if record is None:
-            record = UserMemoryRecord(
-                cv_id=memory.cv_id,
-                data=memory.model_dump(mode="json"),
-                updated_at=memory.updated_at,
+            session.add(
+                UserMemoryRecord(
+                    cv_id=memory.cv_id,
+                    data=memory.model_dump(mode="json"),
+                    updated_at=memory.updated_at,
+                )
             )
-            session.add(record)
         else:
             record.data = memory.model_dump(mode="json")
             record.updated_at = memory.updated_at
 
-        session.commit()
+        return
+
+    with Session(get_engine()) as db_session:
+        save_memory(memory, db_session)
+        db_session.commit()
+
+
+def add_memory_event(
+    event: MemoryEvent,
+    session: Session | None = None,
+) -> None:
+    record = MemoryEventRecord(
+        cv_id=event.cv_id,
+        event_type=event.event_type,
+        details=event.details,
+        created_at=event.created_at,
+    )
+
+    if session is not None:
+        session.add(record)
+        return
+
+    with Session(get_engine()) as db_session:
+        db_session.add(record)
+        db_session.commit()
 
 
 def get_memory(cv_id: int) -> UserMemory | None:
@@ -71,25 +99,15 @@ def get_memory(cv_id: int) -> UserMemory | None:
         return UserMemory.model_validate(record.data)
 
 
-def add_memory_event(event: MemoryEvent) -> None:
-    with Session(get_engine()) as session:
-        session.add(
-            MemoryEventRecord(
-                cv_id=event.cv_id,
-                event_type=event.event_type,
-                details=event.details,
-                created_at=event.created_at,
-            )
-        )
-        session.commit()
-
-
 def get_memory_history(cv_id: int) -> list[MemoryEvent]:
     with Session(get_engine()) as session:
         records = session.scalars(
             select(MemoryEventRecord)
             .where(MemoryEventRecord.cv_id == cv_id)
-            .order_by(MemoryEventRecord.created_at)
+            .order_by(
+                    MemoryEventRecord.created_at,
+                    MemoryEventRecord.id,
+                )
         ).all()
 
         return [
@@ -103,37 +121,47 @@ def get_memory_history(cv_id: int) -> list[MemoryEvent]:
         ]
 
 
-def save_roadmap(roadmap: Roadmap) -> None:
+def save_roadmap(
+    roadmap: Roadmap,
+    session: Session | None = None,
+) -> None:
     if roadmap.cv_id is None:
         raise ValueError("Roadmap must have a cv_id.")
 
-    with Session(get_engine()) as session:
-        latest_version = session.scalar(
-            select(RoadmapRecord.version)
-            .where(RoadmapRecord.cv_id == roadmap.cv_id)
-            .order_by(RoadmapRecord.version.desc())
-            .limit(1)
+    if session is None:
+        with Session(get_engine()) as db_session:
+            save_roadmap(roadmap, db_session)
+            db_session.commit()
+        return
+
+    latest_version = session.scalar(
+        select(RoadmapRecord.version)
+        .where(RoadmapRecord.cv_id == roadmap.cv_id)
+        .order_by(RoadmapRecord.version.desc())
+        .limit(1)
+    )
+
+    new_version = (latest_version or 0) + 1
+    roadmap.version = new_version
+
+    session.add(
+        RoadmapRecord(
+            cv_id=roadmap.cv_id,
+            version=new_version,
+            data=roadmap.model_dump(mode="json"),
+            created_at=datetime.now(timezone.utc),
         )
-
-        new_version = (latest_version or 0) + 1
-        roadmap.version = new_version
-
-        session.add(
-            RoadmapRecord(
-                cv_id=roadmap.cv_id,
-                version=new_version,
-                data=roadmap.model_dump(mode="json"),
-                created_at=datetime.now(timezone.utc),
-            )
-        )
-        session.commit()
+    )
 
 
-def update_latest_roadmap(roadmap: Roadmap) -> None:
+def update_latest_roadmap(
+    roadmap: Roadmap,
+    session: Session | None = None,
+) -> None:
     if roadmap.cv_id is None:
         raise ValueError("Roadmap must have a cv_id.")
 
-    with Session(get_engine()) as session:
+    if session is not None:
         record = session.scalars(
             select(RoadmapRecord)
             .where(RoadmapRecord.cv_id == roadmap.cv_id)
@@ -148,8 +176,11 @@ def update_latest_roadmap(roadmap: Roadmap) -> None:
 
         roadmap.version = record.version
         record.data = roadmap.model_dump(mode="json")
+        return
 
-        session.commit()
+    with Session(get_engine()) as db_session:
+        update_latest_roadmap(roadmap, db_session)
+        db_session.commit()
         
 
 def get_latest_roadmap(cv_id: int) -> Roadmap | None:

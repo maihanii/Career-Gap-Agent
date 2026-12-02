@@ -2,7 +2,7 @@
 """Progress tracking and re-planning (used by Progress & Reassessment).
 
 - mark items as todo / in_progress / done, and see what to learn next,
-- after a reassessment, build a new roadmap version.
+- after a reassessment, build a new roadmap versi8on.
   Finished work is never planned again.
 """
 
@@ -26,6 +26,8 @@ from RAG_module7.memory_store import (
     add_memory_event,
 )
 from datetime import datetime, timezone
+from sqlalchemy.orm import Session
+from module1.database import get_engine
 
 STATUS_WEIGHT = {"todo": 0.0, "in_progress": 0.5, "done": 1.0}
 
@@ -43,8 +45,12 @@ def find_item(roadmap: Roadmap, skill: str) -> RoadmapItem | None:
 
 
 
-def mark_progress(roadmap: Roadmap, skill: str, status: Status) -> bool:
-    """Update roadmap progress and save the change to user memory."""
+def mark_progress(
+    roadmap: Roadmap,
+    skill: str,
+    status: Status,
+    session: Session | None = None,
+) -> bool: 
 
     item = find_item(roadmap, skill)
 
@@ -64,6 +70,7 @@ def mark_progress(roadmap: Roadmap, skill: str, status: Status) -> bool:
         ]
 
     # Save memory only when the roadmap belongs to a CV.
+    
     if roadmap.cv_id is not None:
         memory = get_memory(roadmap.cv_id) or UserMemory(
             cv_id=roadmap.cv_id,
@@ -76,12 +83,10 @@ def mark_progress(roadmap: Roadmap, skill: str, status: Status) -> bool:
             "target_level": item.target_level,
         }
 
-        if status == "done":
-            if item.skill not in memory.current_skills:
-                memory.current_skills.append(item.skill)
+        if status == "done" and item.skill not in memory.current_skills:
+            memory.current_skills.append(item.skill)
 
         memory.updated_at = datetime.now(timezone.utc)
-        save_memory(memory)
 
         event_type = {
             "todo": "roadmap_updated",
@@ -89,14 +94,22 @@ def mark_progress(roadmap: Roadmap, skill: str, status: Status) -> bool:
             "done": "skill_completed",
         }[status]
 
-        add_memory_event(MemoryEvent(
+        event = MemoryEvent(
             cv_id=roadmap.cv_id,
             event_type=event_type,
             details={"skill": item.skill, "status": status},
-        ))
+        )
+
+        if session is not None:
+            save_memory(memory, session)
+            add_memory_event(event, session)
+        else:
+            with Session(get_engine()) as db_session:
+                save_memory(memory, db_session)
+                add_memory_event(event, db_session)
+                db_session.commit()
 
     return True
-
 
 
 def completion_percent(roadmap: Roadmap) -> float:

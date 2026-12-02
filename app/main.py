@@ -1,8 +1,6 @@
-
 """One API for the whole flow: CV -> careers -> gap -> assessment -> roadmap."""
 
 import uuid
-
 import openai
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
@@ -30,6 +28,9 @@ from RAG_module7.memory_agent import retrieve_memory
 from datetime import datetime, timezone
 
 from RAG_module7.schemas import UserMemory, MemoryEvent
+from RAG_module7.rag_pipeline import build_rag_context
+from sqlalchemy.orm import Session
+from module1.database import get_engine
 
 
 class Flow(BaseModel):
@@ -307,7 +308,20 @@ async def roadmap(flow_id: str, request: RoadmapRequest):
         ),
     )
 
-    save_roadmap(roadmap)
+    with Session(get_engine()) as session:
+        save_roadmap(roadmap, session)
+
+        add_memory_event(
+            MemoryEvent(
+                cv_id=flow.cv_id,
+                event_type="roadmap_created",
+                details={"version": roadmap.version},
+            ),
+            session,
+        )
+
+        session.commit()
+
     return roadmap
 
 
@@ -326,19 +340,22 @@ async def update_progress(cv_id: int, request: ProgressRequest):
             detail="No roadmap found for this CV.",
         )
 
-    updated = mark_progress(
-        current_roadmap,
-        request.skill,
-        request.status,
-    )
-
-    if not updated:
-        raise HTTPException(
-            status_code=404,
-            detail="Skill not found in roadmap.",
+    with Session(get_engine()) as session:
+        updated = mark_progress(
+            current_roadmap,
+            request.skill,
+            request.status,
+            session=session,
         )
 
-    update_latest_roadmap(current_roadmap)
+        if not updated:
+            raise HTTPException(
+                status_code=404,
+                detail="Skill not found in roadmap.",
+            )
+
+        update_latest_roadmap(current_roadmap, session=session)
+        session.commit()
 
     return {
         "message": "Progress updated successfully.",
@@ -348,3 +365,35 @@ async def update_progress(cv_id: int, request: ProgressRequest):
         "completion_percent": completion_percent(current_roadmap),
         "roadmap_version": current_roadmap.version,
     }
+
+class RAGRequest(BaseModel):
+    cv_id: int
+    question: str = Field(min_length=3, max_length=5000)
+
+
+@app.post("/rag/ask")
+async def ask_rag(request: RAGRequest):
+    try:
+        return await run_in_threadpool(
+            build_rag_context,
+            request.cv_id,
+            request.question,
+        )
+
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail=str(error))
+
+    except openai.APITimeoutError:
+        raise HTTPException(
+            status_code=504,
+            detail="The LLM did not answer in time. Try again.",
+        )
+
+    except openai.APIError as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"The LLM request failed: {error.__class__.__name__}.",
+        )
