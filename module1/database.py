@@ -50,7 +50,7 @@ class CV(Base):
 
 
 def initialize_database():
-    """Create database tables if they do not exist."""
+    from RAG_module7 import memory_store
 
     Base.metadata.create_all(get_engine())
 

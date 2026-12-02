@@ -1,0 +1,277 @@
+import re
+import numpy as np
+from functools import lru_cache
+
+from RAG_module7.knowledge_base import load_knowledge_base
+from RAG_module7.schemas import RetrievedDocument
+
+from module2.career_vector_store import load_all_career_embeddings
+from module2.semantic_matcher import encode_texts
+
+from module3.graph_store import get_graph
+from module3.concept_resolver import find_concepts_in_text
+from module3.knowledge_agent import get_root_cause_candidates
+
+def _tokenize(text: str) -> set[str]:
+    return set(re.findall(r"\b\w+\b", text.casefold()))
+
+
+@lru_cache(maxsize=1)
+def _build_index_lookup():
+    """Build the ESCO embedding index lookup once."""
+
+    _, career_data = load_all_career_embeddings()
+    lookup = {}
+
+    for career_index, career in career_data.items():
+        for category, field in career["categories"].items():
+            for document, index in zip(
+                field["documents"], field["indices"]
+            ):
+                lookup[index] = (
+                    career_index,
+                    career,
+                    category,
+                    document,
+                )
+
+    return lookup
+
+
+
+def _retrieve_learning_resources(query: str):
+    stop_words = {
+        "what", "how", "why", "when", "where",
+        "is", "are", "the", "a", "an", "and",
+        "or", "of", "to", "in", "for", "with",
+        "do", "does", "i", "we", "you", "it",
+        "between", "should", "can", "does"
+    }
+
+    def normalize_words(text):
+        words = _tokenize(text) - stop_words
+
+        # Handle common word variations.
+        if "preprocessing" in words:
+            words.add("preprocess")
+        if "preprocess" in words:
+            words.add("preprocessing")
+
+        return words
+
+    query_words = normalize_words(query)
+
+    if not query_words:
+        return []
+
+    results = []
+
+    for document in load_knowledge_base():
+        title_words = normalize_words(document.title)
+        content_words = normalize_words(document.content)
+        skill_words = normalize_words(
+            " ".join(document.metadata.get("skills", []))
+        )
+
+        title_score = len(query_words & title_words) / len(query_words)
+        skill_score = len(query_words & skill_words) / len(query_words)
+        content_score = len(query_words & content_words) / len(query_words)
+
+        score = (
+            0.5 * title_score
+            + 0.3 * skill_score
+            + 0.2 * content_score
+        )
+
+        if score > 0:
+            results.append((
+                float(score),
+                RetrievedDocument(
+                    title=document.title,
+                    content=document.content,
+                    source=document.source,
+                    metadata={
+                        **document.metadata,
+                        "type": "learning_resource",
+                    },
+                ),
+            ))
+
+    return sorted(results, key=lambda item: item[0], reverse=True)
+
+
+
+
+def _retrieve_career_knowledge(
+    query: str,
+    top_k: int,
+    target_career: str | None,
+):
+    embeddings, career_data = load_all_career_embeddings()
+
+    query_embedding = encode_texts([query])
+
+    if query_embedding is None:
+        return []
+
+    query_vector = query_embedding.cpu().numpy()[0]
+
+    candidate_indices = []
+
+    for career_index, career in career_data.items():
+        if target_career and (
+            career["career_title"].casefold()
+            != target_career.casefold()
+        ):
+            continue
+
+        for category, field in career["categories"].items():
+            if category == "career_direction_keyword":
+                continue
+
+            candidate_indices.extend(field["indices"])
+
+    if not candidate_indices:
+        if target_career:
+            return []
+
+        candidate_indices = list(range(len(embeddings)))
+
+    candidate_indices = np.asarray(candidate_indices, dtype=np.int64)
+
+    similarities = embeddings[candidate_indices] @ query_vector
+
+    candidate_count = min(top_k * 10, len(candidate_indices))
+
+    positions = np.argpartition(
+        similarities, -candidate_count
+    )[-candidate_count:]
+
+    positions = positions[
+        np.argsort(similarities[positions])[::-1]
+    ]
+
+    lookup = _build_index_lookup()
+    results = []
+    seen_documents = set()
+
+    for position in positions:
+        index = int(candidate_indices[position])
+        score = float(similarities[position])
+
+        if score < 0.45:
+            continue
+
+        career_index, career, category, content = lookup[index]
+
+        query_terms = _tokenize(query)
+        content_terms = _tokenize(content)
+
+        if len(query_terms & content_terms) < 2:
+            continue
+
+        document_key = (career_index, content.casefold())
+
+        if document_key in seen_documents:
+            continue
+
+        seen_documents.add(document_key)
+
+        results.append((
+            score,
+            RetrievedDocument(
+                title=career["career_title"],
+                content=content,
+                source="ESCO Career Knowledge Base",
+                metadata={
+                    "career_id": career["career_id"],
+                    "career_index": career_index,
+                    "category": category,
+                    "type": "career_knowledge",
+                },
+            ),
+        ))
+
+    return results
+
+
+def _retrieve_graph_knowledge(query: str):
+    graph = get_graph()
+    concept_ids = find_concepts_in_text(graph, query)
+
+    results = []
+    seen = set()
+
+    for concept_id in sorted(concept_ids):
+        candidates = get_root_cause_candidates(
+            graph,
+            concept_id,
+            max_depth=3,
+        )
+
+        for candidate in candidates:
+            if candidate.concept_id in seen:
+                continue
+
+            seen.add(candidate.concept_id)
+
+            results.append(
+                RetrievedDocument(
+                    title=f"Prerequisite: {candidate.concept_name}",
+                    content=(
+                        f"{candidate.concept_name} is a possible prerequisite "
+                        f"for {candidate.path_names[0]}. "
+                        f"Learning path: {' -> '.join(candidate.path_names)}. "
+                        "This is a graph-based hypothesis, not a confirmed "
+                        "knowledge gap. Assessment evidence is required "
+                        "to validate the user's knowledge level."
+                    ),
+                    source="Career Knowledge Graph",
+                    metadata={
+                        "type": "graph_prerequisite",
+                        "concept_id": candidate.concept_id,
+                        "source_concept_id": candidate.source_concept_id,
+                        "depth": candidate.depth,
+                        "path": candidate.path,
+                        "path_names": candidate.path_names,
+                    },
+                )
+            )
+
+    return results
+
+
+def retrieve_documents(
+    query: str,
+    top_k: int = 5,
+    target_career: str | None = None,
+) -> list[RetrievedDocument]:
+
+    if not isinstance(query, str) or not query.strip() or top_k <= 0:
+        return []
+
+    resource_results = _retrieve_learning_resources(query)
+
+    career_results = _retrieve_career_knowledge(
+        query,
+        top_k,
+        target_career,
+    )
+
+    graph_results = _retrieve_graph_knowledge(query)
+
+    
+    results = resource_results + career_results
+
+    results.sort(key=lambda item: item[0], reverse=True)
+
+    if graph_results and top_k > 0:
+        selected = results[:top_k - 1]
+        selected.append((0.5, graph_results[0]))
+    else:
+        selected = results[:top_k]
+
+    selected.sort(key=lambda item: item[0], reverse=True)
+
+    return [document for _, document in selected]
+

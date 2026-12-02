@@ -1,0 +1,123 @@
+
+[
+  {
+    "title": "Python for Data Science",
+    "content": "Python is widely used in data science because it supports data manipulation, analysis, visualization, and machine learning. Important fundamentals include variables, data types, conditions, loops, functions, modules, exception handling, and working with files. Data scientists should understand lists, tuples, dictionaries, sets, and how to write reusable functions to process datasets.",
+    "source": "Python Documentation",
+    "metadata": {
+      "skills": ["Python", "Programming", "Data Science"],
+      "level": "beginner",
+      "url": "https://docs.python.org/3/tutorial/"
+    }
+  },
+  {
+    "title": "NumPy Arrays and Numerical Computing",
+    "content": "NumPy provides multidimensional arrays and mathematical operations for numerical computing. Data scientists use NumPy arrays to perform vectorized calculations, indexing, slicing, reshaping, aggregation, and linear algebra operations. Vectorization allows operations on entire arrays without writing slow Python loops. NumPy is a foundation for many data analysis and machine learning libraries.",
+    "source": "NumPy Documentation",
+    "metadata": {
+      "skills": ["NumPy", "Python", "Numerical Computing", "Linear Algebra"],
+      "level": "beginner",
+      "url": "https://numpy.org/doc/stable/user/absolute_beginners.html"
+    }
+  },
+  {
+    "title": "Pandas Data Manipulation and Cleaning",
+    "content": "Pandas is a Python library for working with structured data using Series and DataFrame objects. Common data science tasks include loading CSV files, inspecting columns and data types, filtering rows, selecting columns, sorting, grouping, merging datasets, and handling missing or duplicate values. Data cleaning also includes correcting data types, standardizing inconsistent values, and identifying invalid records before analysis or modeling.",
+    "source": "Pandas Documentation",
+    "metadata": {
+      "skills": ["Pandas", "Python", "Data Cleaning", "Data Manipulation"],
+      "level": "beginner",
+      "url": "https://pandas.pydata.org/docs/user_guide/"
+    }
+  },
+  {
+    "title": "Descriptive Statistics",
+    "content": "Descriptive statistics summarize and describe the main characteristics of a dataset. Measures of central tendency include mean, median, and mode. Measures of dispersion include range, variance, standard deviation, and interquartile range. Percentiles and quartiles describe how values are distributed. Data scientists use these measures to understand distributions, compare groups, detect unusual values, and communicate patterns in data.",
+    "source": "OpenStax Introductory Statistics",
+    "metadata": {
+      "skills": ["Statistics", "Descriptive Statistics", "Data Analysis"],
+      "level": "beginner",
+      "url": "https://openstax.org/details/books/introductory-statistics-2e"
+    }
+  },
+  {
+    "title": "Probability and Probability Distributions",
+    "content": "Probability measures how likely an event is to occur, with values between zero and one. Important concepts include sample spaces, events, conditional probability, independence, and Bayes' theorem. Probability distributions describe possible values of random variables and their probabilities. Common distributions include Bernoulli, binomial, normal, and Poisson distributions. These concepts help data scientists reason about uncertainty and statistical models.",
+    "source": "OpenStax Introductory Statistics",
+    "metadata": {
+      "skills": ["Probability", "Statistics", "Probability Distributions", "Bayes Theorem"],
+      "level": "beginner",
+      "url": "https://openstax.org/details/books/introductory-statistics-2e"
+    }
+  },
+  {
+    "title": "Hypothesis Testing and Statistical Inference",
+    "content": "Hypothesis testing uses sample data to evaluate a claim about a population. A statistical test starts with a null hypothesis and an alternative hypothesis. The p-value measures how surprising the observed results would be if the null hypothesis were true. A significance level such as 0.05 is used as a decision threshold. Confidence intervals estimate plausible ranges for population parameters. Statistical significance does not necessarily mean practical importance, and results depend on assumptions such as sampling and test selection.",
+    "source": "OpenStax Introductory Statistics",
+    "metadata": {
+      "skills": ["Hypothesis Testing", "P-values", "Statistical Inference", "Statistics"],
+      "level": "intermediate",
+      "url": "https://openstax.org/details/books/introductory-statistics-2e"
+    }
+  },
+  {
+    "title": "Exploratory Data Analysis and Visualization",
+    "content": "Exploratory Data Analysis (EDA) is the process of examining a dataset to understand its structure, quality, distributions, relationships, and unusual observations before building models. Typical steps include checking data types, summary statistics, missing values, duplicates, outliers, and correlations. Histograms show distributions, box plots help identify potential outliers, scatter plots reveal relationships between numerical variables, and bar charts compare categories. EDA helps form hypotheses and identify data quality problems.",
+    "source": "Pandas Documentation",
+    "metadata": {
+      "skills": ["Exploratory Data Analysis", "EDA", "Data Visualization", "Data Analysis"],
+      "level": "beginner",
+      "url": "https://pandas.pydata.org/docs/user_guide/visualization.html"
+    }
+  },
+  {
+    "title": "Data Preprocessing for Machine Learning",
+    "content": "Data preprocessing prepares raw data for machine learning algorithms. Common operations include handling missing values, removing duplicates, encoding categorical variables, scaling numerical features, and splitting data into training and test sets. Standardization transforms features to have a mean of zero and a standard deviation of one, while normalization rescales values to a specified range. Preprocessing steps must be fitted using training data only to prevent data leakage. Pipelines help apply transformations consistently.",
+    "source": "Scikit-learn Documentation",
+    "metadata": {
+      "skills": ["Data Preprocessing", "Missing Values", "Feature Scaling", "Encoding", "Data Leakage"],
+      "level": "intermediate",
+      "url": "https://scikit-learn.org/stable/modules/preprocessing.html"
+    }
+  },
+  {
+    "title": "Introduction to Machine Learning",
+    "content": "Machine learning enables systems to learn patterns from data and make predictions or discover structure without being explicitly programmed for every task. Supervised learning uses labeled examples and includes classification and regression. Unsupervised learning works with unlabeled data and includes clustering and dimensionality reduction. A typical machine learning workflow includes defining the problem, preparing data, selecting features, training models, evaluating performance, and improving the model. Models should be evaluated on data that was not used for training.",
+    "source": "Scikit-learn Documentation",
+    "metadata": {
+      "skills": ["Machine Learning", "Supervised Learning", "Unsupervised Learning", "Classification", "Regression"],
+      "level": "beginner",
+      "url": "https://scikit-learn.org/stable/supervised_learning.html"
+    }
+  },
+  {
+    "title": "Classification Model Evaluation Metrics",
+    "content": "Classification models are evaluated using metrics that describe different types of prediction errors. Accuracy is the proportion of correct predictions among all predictions. Precision measures how many predicted positive cases are actually positive, while recall measures how many actual positive cases were identified. The F1-score is the harmonic mean of precision and recall. A confusion matrix summarizes true positives, true negatives, false positives, and false negatives. ROC-AUC measures how well a model separates classes across classification thresholds. Accuracy alone can be misleading for imbalanced datasets.",
+    "source": "Scikit-learn Documentation",
+    "metadata": {
+      "skills": ["Model Evaluation", "Precision", "Recall", "F1-score", "Confusion Matrix", "ROC-AUC", "Classification"],
+      "level": "intermediate",
+      "url": "https://scikit-learn.org/stable/modules/model_evaluation.html"
+    }
+  },
+  {
+    "title": "Feature Engineering and Feature Selection",
+    "content": "Feature engineering creates or transforms input variables to help machine learning models learn useful patterns. Examples include extracting date components, combining existing variables, encoding categories, and transforming skewed numerical features. Feature selection identifies relevant variables and removes irrelevant or redundant features. Common approaches include filter methods, wrapper methods, and embedded methods such as feature importance from tree-based models. Feature engineering should be performed carefully to avoid using information that would not be available at prediction time.",
+    "source": "Scikit-learn Documentation",
+    "metadata": {
+      "skills": ["Feature Engineering", "Feature Selection", "Machine Learning", "Data Preprocessing"],
+      "level": "intermediate",
+      "url": "https://scikit-learn.org/stable/modules/feature_selection.html"
+    }
+  },
+  {
+    "title": "SQL for Data Analysis",
+    "content": "SQL is used to retrieve, filter, combine, and summarize data stored in relational databases. Important skills include SELECT, WHERE, ORDER BY, GROUP BY, HAVING, aggregate functions, and JOIN operations. INNER JOIN returns matching records from both tables, while LEFT JOIN keeps all records from the left table and matching records from the right table. Subqueries and common table expressions help organize more complex analytical queries. Data scientists use SQL to extract and prepare data before analysis and modeling.",
+    "source": "PostgreSQL Documentation",
+    "metadata": {
+      "skills": ["SQL", "Databases", "Data Analysis", "Joins", "Aggregations"],
+      "level": "beginner",
+      "url": "https://www.postgresql.org/docs/current/tutorial.html"
+    }
+  }
+]

@@ -16,7 +16,20 @@ from module5.schemas import AssessmentSession, Question
 from module5.validator import apply_results, build_report
 from module6.gap_adapter import roadmap_inputs
 from module6.roadmap_agent import generate_roadmap
-from module6.schemas import UserConstraints
+from module6.schemas import UserConstraints, Status
+from module6.progress import mark_progress, completion_percent
+from RAG_module7.memory_store import (
+    save_roadmap,
+    get_latest_roadmap,
+    update_latest_roadmap,
+    save_memory,
+    add_memory_event,
+)
+from RAG_module7.memory_agent import retrieve_memory
+
+from datetime import datetime, timezone
+
+from RAG_module7.schemas import UserMemory, MemoryEvent
 
 
 class Flow(BaseModel):
@@ -114,10 +127,38 @@ async def gap(request: GapRequest):
             detail=f"The LLM request failed: {error.__class__.__name__}.",
         )
 
+   
+    memory = retrieve_memory(request.cv_id) or UserMemory(
+        cv_id=request.cv_id
+    )
+
+    if analysis.job_title:
+        memory.target_career = analysis.job_title
+
+    memory.current_skills = [
+        item.skill for item in analysis.skill_evidence
+    ]
+
+    memory.updated_at = datetime.now(timezone.utc)
+
+    save_memory(memory)
+
+    add_memory_event(
+        MemoryEvent(
+            cv_id=request.cv_id,
+            event_type="career_selected",
+            details={
+                "target_career": analysis.job_title,
+                "matched_skills": analysis.matched_skills,
+            },
+        )
+    )
+
     session = start_session(
         collect_assessment_targets(analysis),
         cv_id=request.cv_id,
     )
+
 
     flow_id = uuid.uuid4().hex
 
@@ -172,14 +213,56 @@ async def answer(flow_id: str, request: AnswerRequest):
         "question": public(upcoming),
     }
 
+    
     if upcoming is None:
         updated = apply_results(
             flow.analysis.root_cause_hypotheses,
             flow.session,
         )
 
-        body["report"] = build_report(updated, flow.session)
+        report = build_report(updated, flow.session)
+        body["report"] = report
 
+        memory = retrieve_memory(flow.cv_id) or UserMemory(
+            cv_id=flow.cv_id,
+            target_career=flow.analysis.job_title,
+        )
+
+        event_type = (
+            "reassessment_completed"
+            if memory.assessment_summary
+            else "assessment_completed"
+        )
+
+        memory.assessment_summary = {
+            "questions_asked": report.questions_asked,
+            "knowledge_gaps": [
+                gap.model_dump(mode="json")
+                for gap in report.knowledge_gaps
+            ],
+            "cleared_concepts": report.cleared_concepts,
+            "untested_concepts": report.untested_concepts,
+            "concept_results": {
+                key: value.model_dump(mode="json")
+                for key, value in flow.session.results.items()
+            },
+        }
+
+        memory.knowledge_gaps = [
+            gap.concept_name for gap in report.knowledge_gaps
+        ]
+
+        memory.updated_at = datetime.now(timezone.utc)
+        save_memory(memory)
+
+        add_memory_event(MemoryEvent(
+            cv_id=flow.cv_id,
+            event_type=event_type,
+            details={
+                "questions_asked": report.questions_asked,
+                "knowledge_gaps": memory.knowledge_gaps,
+            },
+        ))
     return body
 
 
@@ -191,6 +274,14 @@ class RoadmapRequest(BaseModel):
 async def roadmap(flow_id: str, request: RoadmapRequest):
     flow = get_flow(flow_id)
     report = None
+
+    memory = retrieve_memory(flow.cv_id)
+    target_career = (
+        flow.analysis.job_title
+        or (memory.target_career if memory else None)
+        or "Target job"
+    )
+
 
     if flow.session.answers:
         updated = apply_results(
@@ -206,12 +297,54 @@ async def roadmap(flow_id: str, request: RoadmapRequest):
         flow.session,
     )
 
-    return generate_roadmap(
+    roadmap = generate_roadmap(
         gaps=gaps,
         known_skills=known,
         cv_id=flow.cv_id,
-        target_career=flow.analysis.job_title or "Target job",
+        target_career=target_career,
         constraints=UserConstraints(
             hours_per_week=request.hours_per_week
         ),
     )
+
+    save_roadmap(roadmap)
+    return roadmap
+
+
+class ProgressRequest(BaseModel):
+    skill: str = Field(min_length=1)
+    status: Status
+
+
+@app.patch("/roadmaps/{cv_id}/progress")
+async def update_progress(cv_id: int, request: ProgressRequest):
+    current_roadmap = get_latest_roadmap(cv_id)
+
+    if current_roadmap is None:
+        raise HTTPException(
+            status_code=404,
+            detail="No roadmap found for this CV.",
+        )
+
+    updated = mark_progress(
+        current_roadmap,
+        request.skill,
+        request.status,
+    )
+
+    if not updated:
+        raise HTTPException(
+            status_code=404,
+            detail="Skill not found in roadmap.",
+        )
+
+    update_latest_roadmap(current_roadmap)
+
+    return {
+        "message": "Progress updated successfully.",
+        "cv_id": cv_id,
+        "skill": request.skill,
+        "status": request.status,
+        "completion_percent": completion_percent(current_roadmap),
+        "roadmap_version": current_roadmap.version,
+    }

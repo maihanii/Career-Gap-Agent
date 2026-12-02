@@ -1,21 +1,25 @@
+
 """Persistent ChromaDB access for Career Discovery embeddings."""
 
 from functools import lru_cache
 from pathlib import Path
+
 import chromadb
 import numpy as np
+
 from module2.semantic_matcher import MODEL_NAME
 from module2.requirement_filter import is_academic_research_requirement
+
 
 BASE_DIR = Path(__file__).resolve().parent
 CHROMA_PATH = BASE_DIR / "chroma_db_rebuilt"
 COLLECTION_NAME = "career_discovery"
 
+
 def get_career_collection():
     """Access the existing career embeddings collection."""
 
     client = chromadb.PersistentClient(path=str(CHROMA_PATH))
-
     collection = client.get_collection(name=COLLECTION_NAME)
 
     if collection.metadata.get("embedding_model") != MODEL_NAME:
@@ -24,6 +28,7 @@ def get_career_collection():
         )
 
     return collection
+
 
 @lru_cache(maxsize=1)
 def load_all_career_embeddings():
@@ -73,16 +78,22 @@ def load_all_career_embeddings():
             raise RuntimeError("Inconsistent embedding dimensions.")
 
         batch_length = len(batch_ids)
-
         all_embeddings[offset:offset + batch_length] = batch_embeddings
 
         for index, metadata in enumerate(result["metadatas"]):
             career_index = int(metadata["career_index"])
             category = metadata["category"]
 
-            field_data = career_data.setdefault(
-                career_index, {}
-            ).setdefault(
+            career_entry = career_data.setdefault(
+                career_index,
+                {
+                    "career_title": metadata["career_title"],
+                    "career_id": metadata["career_id"],
+                    "categories": {},
+                },
+            )
+
+            field_data = career_entry["categories"].setdefault(
                 category,
                 {"documents": [], "indices": []},
             )
@@ -90,11 +101,9 @@ def load_all_career_embeddings():
             field_data["documents"].append(
                 result["documents"][index]
             )
-
             field_data["indices"].append(offset + index)
 
         offset += batch_length
-
         print(f"Loaded {offset} / {total_count} embeddings.")
 
     if all_embeddings is None or offset != total_count:
@@ -109,12 +118,17 @@ def load_all_career_embeddings():
 
     return all_embeddings, career_data
 
+
 def get_career_field_embeddings(career_index: int, category: str):
     """Get filtered precomputed embeddings for a specific career field."""
 
     all_embeddings, career_data = load_all_career_embeddings()
 
-    field_data = career_data.get(career_index, {}).get(category)
+    career = career_data.get(career_index)
+    if career is None:
+        return [], None
+
+    field_data = career["categories"].get(category)
 
     if field_data is None:
         return [], None
@@ -126,7 +140,6 @@ def get_career_field_embeddings(career_index: int, category: str):
     filtered_indices = []
 
     for document, index in zip(documents, indices):
-
         if is_academic_research_requirement(document):
             continue
 
@@ -136,8 +149,4 @@ def get_career_field_embeddings(career_index: int, category: str):
     if not filtered_indices:
         return [], None
 
-    return (
-        filtered_documents,
-        all_embeddings[filtered_indices],
-    )
-
+    return filtered_documents, all_embeddings[filtered_indices]

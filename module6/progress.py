@@ -19,6 +19,13 @@ from module6.schemas import (
     RoadmapItem,
     Status,
 )
+from RAG_module7.schemas import UserMemory, MemoryEvent
+from RAG_module7.memory_store import (
+    get_memory,
+    save_memory,
+    add_memory_event,
+)
+from datetime import datetime, timezone
 
 STATUS_WEIGHT = {"todo": 0.0, "in_progress": 0.5, "done": 1.0}
 
@@ -35,8 +42,9 @@ def find_item(roadmap: Roadmap, skill: str) -> RoadmapItem | None:
     return None
 
 
+
 def mark_progress(roadmap: Roadmap, skill: str, status: Status) -> bool:
-    """Set the status of one item. Returns False if it is not in the roadmap."""
+    """Update roadmap progress and save the change to user memory."""
 
     item = find_item(roadmap, skill)
 
@@ -44,7 +52,51 @@ def mark_progress(roadmap: Roadmap, skill: str, status: Status) -> bool:
         return False
 
     item.status = status
+
+    if status == "done":
+        if item.skill not in roadmap.completed_skills:
+            roadmap.completed_skills.append(item.skill)
+    else:
+        roadmap.completed_skills = [
+            completed_skill
+            for completed_skill in roadmap.completed_skills
+            if completed_skill.casefold() != item.skill.casefold()
+        ]
+
+    # Save memory only when the roadmap belongs to a CV.
+    if roadmap.cv_id is not None:
+        memory = get_memory(roadmap.cv_id) or UserMemory(
+            cv_id=roadmap.cv_id,
+            target_career=roadmap.target_career,
+        )
+
+        memory.roadmap_progress[item.key] = {
+            "skill": item.skill,
+            "status": status,
+            "target_level": item.target_level,
+        }
+
+        if status == "done":
+            if item.skill not in memory.current_skills:
+                memory.current_skills.append(item.skill)
+
+        memory.updated_at = datetime.now(timezone.utc)
+        save_memory(memory)
+
+        event_type = {
+            "todo": "roadmap_updated",
+            "in_progress": "skill_started",
+            "done": "skill_completed",
+        }[status]
+
+        add_memory_event(MemoryEvent(
+            cv_id=roadmap.cv_id,
+            event_type=event_type,
+            details={"skill": item.skill, "status": status},
+        ))
+
     return True
+
 
 
 def completion_percent(roadmap: Roadmap) -> float:

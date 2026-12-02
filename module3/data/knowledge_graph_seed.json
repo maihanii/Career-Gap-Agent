@@ -369,28 +369,28 @@
       "strength": 1.0
     },
     {
-      "concept_id": "conditional_probability",
+      "concept_id": "probability",
       "requires_id": "basic_probability",
       "strength": 1.0
     },
     {
+      "concept_id": "conditional_probability",
+      "requires_id": "probability",
+      "strength": 1.0
+    },
+    {
       "concept_id": "probability_distributions",
-      "requires_id": "conditional_probability",
-      "strength": 1.0
-    },
-    {
-      "concept_id": "probability",
-      "requires_id": "probability_distributions",
-      "strength": 1.0
-    },
-    {
-      "concept_id": "statistics",
-      "requires_id": "descriptive_statistics",
+      "requires_id": "probability",
       "strength": 1.0
     },
     {
       "concept_id": "statistics",
       "requires_id": "probability",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "statistics",
+      "requires_id": "descriptive_statistics",
       "strength": 1.0
     },
     {
@@ -445,11 +445,6 @@
     },
     {
       "concept_id": "logistic_regression",
-      "requires_id": "linear_regression",
-      "strength": 1.0
-    },
-    {
-      "concept_id": "logistic_regression",
       "requires_id": "probability",
       "strength": 1.0
     },
@@ -466,11 +461,6 @@
     {
       "concept_id": "machine_learning",
       "requires_id": "statistics",
-      "strength": 1.0
-    },
-    {
-      "concept_id": "machine_learning",
-      "requires_id": "linear_regression",
       "strength": 1.0
     },
     {
@@ -501,11 +491,6 @@
     {
       "concept_id": "cross_validation",
       "requires_id": "model_evaluation",
-      "strength": 1.0
-    },
-    {
-      "concept_id": "regularization",
-      "requires_id": "linear_regression",
       "strength": 1.0
     },
     {
