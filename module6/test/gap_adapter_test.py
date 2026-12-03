@@ -66,7 +66,34 @@ def test_weak_concept_overrides_what_the_cv_claims():
     assert [g.concept_id for g in gaps] == ["statistics"]
     assert gaps[0].gap_type == "weak" and gaps[0].severity == 1.0
     assert "statistics" not in known  # the assessment wins over the CV
-    assert known == {"python": "beginner", "probability": "intermediate"}
+    # probability is known, so basic_probability (what it builds on) is known too
+    assert known == {
+        "python": "beginner",
+        "probability": "intermediate",
+        "basic_probability": "intermediate",
+    }
+
+
+def test_knowing_an_advanced_concept_clears_its_prerequisites():
+    analysis = GapAnalysisResult(
+        skill_gaps=[
+            SkillGap(skill="A/B Testing", concept_id="ab_testing"),
+            SkillGap(skill="Statistics", concept_id="statistics"),
+        ]
+    )
+    session = AssessmentSession(
+        results={
+            "ab_testing": ConceptResult(concept_id="ab_testing", concept_name="A/B Testing",
+                                        asked=2, correct=2, status=GapStatus.REJECTED),
+        }
+    )
+
+    gaps, known = roadmap_inputs(analysis, AssessmentReport(), session)
+    roadmap = generate_roadmap(gaps, known, catalog=ResourceCatalog())
+
+    # Statistics was never asked: knowing A/B Testing proves it.
+    assert known["statistics"] == "intermediate"
+    assert roadmap.all_items() == []
 
 
 def test_missing_skill_cleared_by_the_assessment_is_not_planned():

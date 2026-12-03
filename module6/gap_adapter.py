@@ -13,6 +13,9 @@ What the user already knows:
 - concepts the assessment cleared (module5 REJECTED results).
 """
 
+import networkx as nx
+
+from module3.graph_store import get_graph
 from module4.schemas import EvidenceLevel, GapAnalysisResult, GapStatus, SkillGap
 from module5.schemas import AssessmentReport, AssessmentSession, KnowledgeGap
 from module6.schemas import (
@@ -105,9 +108,41 @@ def _raise(known: dict[str, str], key: str, level: str) -> None:
         known[key] = level
 
 
+def cleared_concepts(
+    session: AssessmentSession | None,
+    graph: nx.DiGraph | None = None,
+) -> set[str]:
+    """Concepts the user showed they know, plus everything those concepts build on.
+
+    Same rule as the adaptive assessment: if you know A/B Testing you know
+    Statistics too, so it was never asked. A concept the assessment found
+    weak is never treated as known.
+    """
+
+    if session is None:
+        return set()
+
+    graph = graph if graph is not None else get_graph()
+    known = set()
+    weak = set()
+
+    for concept_id, result in session.results.items():
+        if result.status == GapStatus.REJECTED:
+            known.add(concept_id)
+
+            if concept_id in graph:
+                known |= nx.descendants(graph, concept_id)
+
+        elif result.status == GapStatus.VALIDATED:
+            weak.add(concept_id)
+
+    return known - weak
+
+
 def known_levels(
     analysis: GapAnalysisResult,
     session: AssessmentSession | None = None,
+    graph: nx.DiGraph | None = None,
 ) -> dict[str, str]:
     """What the user already knows, keyed by concept id (or skill key)."""
 
@@ -116,10 +151,8 @@ def known_levels(
     for item in analysis.skill_evidence:
         _raise(known, item.key, EVIDENCE_TO_LEVEL[item.level])
 
-    if session is not None:
-        for concept_id, result in session.results.items():
-            if result.status == GapStatus.REJECTED:
-                _raise(known, concept_id, KNOWN_AFTER_ASSESSMENT)
+    for concept_id in cleared_concepts(session, graph):
+        _raise(known, concept_id, KNOWN_AFTER_ASSESSMENT)
 
     return known
 
@@ -128,6 +161,7 @@ def roadmap_inputs(
     analysis: GapAnalysisResult,
     report: AssessmentReport | None = None,
     session: AssessmentSession | None = None,
+    graph: nx.DiGraph | None = None,
 ) -> tuple[list[ValidatedGap], dict[str, str]]:
     """Return (gaps, known skills) ready for generate_roadmap.
 
@@ -140,16 +174,8 @@ def roadmap_inputs(
     if report is not None:
         gaps += gaps_from_knowledge_gaps(report.knowledge_gaps)
 
-    known = known_levels(analysis, session)
-
-    cleared = set()
-
-    if session is not None:
-        cleared = {
-            concept_id
-            for concept_id, result in session.results.items()
-            if result.status == GapStatus.REJECTED
-        }
+    known = known_levels(analysis, session, graph)
+    cleared = cleared_concepts(session, graph)
 
     for gap in gaps:
         if not gap.concept_id:
