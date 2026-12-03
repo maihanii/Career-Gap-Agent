@@ -34,6 +34,7 @@ from RAG_module7.memory_store import (
 )
 from RAG_module7.rag_pipeline import build_rag_context
 from RAG_module7.schemas import MemoryEvent, UserMemory
+from orchestrator.orchestrator import AGENTS, Agent, collect_state, decide
 
 
 class Flow(BaseModel):
@@ -44,6 +45,8 @@ class Flow(BaseModel):
     session: AssessmentSession
     # "gap": started by /gap or /gap/career; "reassessment": started by /roadmaps/{cv_id}/reassess
     kind: Literal["gap", "reassessment"] = "gap"
+    # Version of the roadmap this flow produced (None = not turned into a roadmap yet)
+    roadmap_version: int | None = None
 
 
 class PublicQuestion(BaseModel):
@@ -337,6 +340,17 @@ class RoadmapRequest(BaseModel):
 @app.post("/flows/{flow_id}/roadmap")
 def roadmap(flow_id: str, request: RoadmapRequest):
     flow = get_flow(flow_id)
+
+    if flow.kind != "gap":
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "This is a reassessment flow. Use "
+                "POST /roadmaps/{cv_id}/reassess/{flow_id}/apply instead."
+            ),
+        )
+
+    previous = get_latest_roadmap(flow.cv_id)
     report = None
 
     memory = retrieve_memory(flow.cv_id)
@@ -369,10 +383,21 @@ def roadmap(flow_id: str, request: RoadmapRequest):
             constraints=UserConstraints(
                 hours_per_week=request.hours_per_week
             ),
+            completed_skills=previous.completed_skills if previous else None,
         )
+
+    # Keep the progress the user already made on the same skills.
+    if previous is not None:
+        old_status = {item.key: item.status for item in previous.all_items()}
+
+        for item in new_roadmap.all_items():
+            item.status = old_status.get(item.key, item.status)
 
     with Session(get_engine()) as session:
         save_roadmap(new_roadmap, session)
+
+        flow.roadmap_version = new_roadmap.version
+        save_flow(flow_id, flow.cv_id, flow.model_dump(mode="json"), session)
 
         add_memory_event(
             MemoryEvent(
@@ -496,6 +521,12 @@ def apply_reassessment(cv_id: int, flow_id: str):
             detail="Finish the reassessment questions before applying it.",
         )
 
+    if flow.roadmap_version is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"This reassessment was already applied (roadmap v{flow.roadmap_version}).",
+        )
+
     result = reassessment_from_session(flow.session)
 
     if not result.skill_updates and not result.new_gaps:
@@ -517,6 +548,9 @@ def apply_reassessment(cv_id: int, flow_id: str):
 
     with Session(get_engine()) as session:
         save_roadmap(new_roadmap, session)
+
+        flow.roadmap_version = new_roadmap.version
+        save_flow(flow_id, cv_id, flow.model_dump(mode="json"), session)
 
         add_memory_event(
             MemoryEvent(
@@ -548,3 +582,144 @@ async def ask_rag(request: RAGRequest):
             request.cv_id,
             request.question,
         )
+
+
+# ---------------------------------------------------------------------------
+# Agent orchestrator (Milestone 11) - see orchestrator/orchestrator.py
+# ---------------------------------------------------------------------------
+
+
+@app.get("/orchestrator/agents")
+def orchestrator_agents():
+    """The agents the orchestrator coordinates (module, entry point, responsibility)."""
+
+    return AGENTS
+
+
+@app.get("/orchestrator/{cv_id}/next")
+def orchestrator_next(cv_id: int):
+    """Which agent should run next for this user, and why."""
+
+    state = collect_state(cv_id)
+    decision = decide(state)
+    body = {"state": state, "decision": decision, "assistant": "/rag/ask"}
+
+    if decision.agent == Agent.ASSESSMENT:
+        body["question"] = public(next_question(get_flow(decision.flow_id).session))
+
+    return body
+
+
+class OrchestratorRunRequest(BaseModel):
+    # Optional: analyze this career, or this job description, instead of
+    # letting the career discovery agent pick the best supported career.
+    career_id: str | None = None
+    job_description: str | None = Field(default=None, min_length=20, max_length=20_000)
+    hours_per_week: float = Field(default=8.0, gt=0, le=80)
+
+
+def step(agent: Agent, action: str) -> dict:
+    return {"agent": agent.value, "action": action}
+
+
+def run_career_and_gap_agents(cv_id: int, request: OrchestratorRunRequest) -> list[dict]:
+    """career_discovery_agent -> gap_agent (job + hidden gaps) -> assessment_agent."""
+
+    trace = []
+
+    if request.job_description:
+        started = gap(GapRequest(cv_id=cv_id, job_description=request.job_description))
+        source = "the pasted job description"
+
+    else:
+        career_id = request.career_id
+
+        if career_id is None:
+            from module2.cv_career_recommendation import get_career_recommendations
+
+            with http_errors():
+                recommendations = get_career_recommendations(cv_id, 10).recommendations
+
+            supported = [r for r in recommendations if r.assessment_supported]
+
+            if not supported:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        "None of the top careers is supported by the assessment yet. "
+                        "Send a career_id or a job_description instead."
+                    ),
+                )
+
+            best = supported[0]
+            career_id = best.career_id
+            trace.append(step(
+                Agent.CAREER,
+                f"discover_careers(): picked '{best.title}' "
+                f"({best.match_percentage:g}% match), the best supported career",
+            ))
+
+        started = gap_from_career(CareerGapRequest(cv_id=cv_id, career_id=career_id))
+        source = f"'{started['analysis'].job_title}'"
+
+    analysis = started["analysis"]
+    targets = collect_assessment_targets(analysis)
+
+    trace.append(step(
+        Agent.GAP,
+        f"run_gap_analysis() on {source}: {len(analysis.skill_gaps)} skill gaps, "
+        f"{len(analysis.root_cause_hypotheses)} suspected root causes from the knowledge agent, "
+        f"{len(analysis.skills_to_verify)} skills to verify",
+    ))
+    trace.append(step(
+        Agent.ASSESSMENT,
+        f"start_session(): {len(targets)} concepts to assess",
+    ))
+
+    return trace
+
+
+@app.post("/orchestrator/{cv_id}/run")
+def orchestrator_run(cv_id: int, request: OrchestratorRunRequest):
+    """Run agents automatically until one of them needs the user.
+
+    Stops at: CV upload, assessment questions, or learning progress.
+    Returns the trace of the agents that ran and the next decision.
+    """
+
+    trace = []
+
+    for _ in range(5):  # safety limit: the pipeline has at most 4 automatic steps
+        state = collect_state(cv_id)
+        decision = decide(state)
+
+        if decision.needs_user_input:
+            break
+
+        if decision.agent == Agent.CAREER:
+            trace += run_career_and_gap_agents(cv_id, request)
+
+        elif decision.agent == Agent.ROADMAP:
+            new_roadmap = roadmap(
+                decision.flow_id,
+                RoadmapRequest(hours_per_week=request.hours_per_week),
+            )
+            trace.append(step(
+                Agent.ROADMAP,
+                f"generate_roadmap(): v{new_roadmap.version}, "
+                f"{len(new_roadmap.all_items())} skills, {new_roadmap.total_weeks} weeks",
+            ))
+
+        elif decision.agent == Agent.PROGRESS:
+            new_roadmap = apply_reassessment(cv_id, decision.flow_id)
+            trace.append(step(
+                Agent.PROGRESS,
+                f"replan(): applied the reassessment, roadmap v{new_roadmap.version}",
+            ))
+
+    body = {"trace": trace, "state": state, "decision": decision, "assistant": "/rag/ask"}
+
+    if decision.agent == Agent.ASSESSMENT:
+        body["question"] = public(next_question(get_flow(decision.flow_id).session))
+
+    return body

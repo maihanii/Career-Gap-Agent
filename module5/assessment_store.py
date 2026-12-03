@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Integer, JSON, String
+from sqlalchemy import DateTime, Integer, JSON, String, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -57,6 +57,22 @@ def save_flow(
         record.cv_id = cv_id
         record.data = data
         record.updated_at = datetime.now(timezone.utc)
+
+
+def get_latest_flow(cv_id: int) -> tuple[str, dict] | None:
+    """The most recently updated flow of one CV, as (flow_id, data)."""
+
+    with Session(get_engine()) as session:
+        record = session.scalars(
+            select(AssessmentFlowRecord)
+            .where(AssessmentFlowRecord.cv_id == cv_id)
+            .order_by(AssessmentFlowRecord.updated_at.desc())
+        ).first()
+
+        if record is None:
+            return None
+
+        return record.flow_id, dict(record.data)
 
 
 def get_flow_data(flow_id: str) -> dict | None:

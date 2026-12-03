@@ -71,3 +71,28 @@ pytest -q
 ## Data Sources
 
 Career data is based on ESCO (European Skills, Competences, Qualifications and Occupations) by the European Commission. Please credit ESCO as the data source.
+
+## Agent orchestrator
+
+`orchestrator/orchestrator.py` coordinates the project's agents. Each agent is an existing module:
+
+| Agent | Module | Entry point | Responsibility |
+|---|---|---|---|
+| profile_agent | `module1/profile_agent.py` | `build_profile()` | CV -> validated, normalized profile |
+| career_discovery_agent | `module2/career_discovery_agent.py` | `discover_careers()` | Rank and explain matching careers |
+| gap_agent | `module4/gap_agent.py` | `run_gap_analysis()` | Job analysis + hidden knowledge gaps (uses `module3/knowledge_agent.py` through `module4/root_cause.py`) |
+| assessment_agent | `module5/assessment_session.py` | `start_session()`, `submit_answer()` | Adaptive questions that validate or reject suspected gaps |
+| roadmap_agent | `module6/roadmap_agent.py` | `generate_roadmap()` | Prerequisite-ordered personalized roadmap |
+| progress_agent | `module6/progress.py` | `mark_progress()`, `replan()` | Progress, reassessment, replanning |
+| memory_agent | `RAG_module7/memory_agent.py` | `retrieve_memory()` | User target, skills, gaps and assessments |
+
+The orchestrator reads the user's state (CV, memory, latest assessment, latest roadmap)
+and decides which agent runs next, with an explicit reason (`decide()`, rule-based and unit-tested).
+The RAG assistant (`POST /rag/ask`) is available at every step.
+
+- `GET /orchestrator/agents` - the agents and their modules.
+- `GET /orchestrator/{cv_id}/next` - the next agent, the reason and the endpoint to call.
+- `POST /orchestrator/{cv_id}/run` - runs the automatic agents in order
+  (career discovery -> gap -> assessment start, roadmap, apply reassessment)
+  and stops when the user is needed (CV upload, answering questions, learning).
+  Optional body: `{"career_id": "...", "job_description": "...", "hours_per_week": 8}`.
