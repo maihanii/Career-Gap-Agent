@@ -49,7 +49,11 @@ def mark_progress(
     skill: str,
     status: Status,
     session: Session | None = None,
-) -> bool: 
+) -> bool:
+    """Set the status of one roadmap item and record it in memory.
+
+    Returns False if the skill is not in the roadmap.
+    """
 
     item = find_item(roadmap, skill)
 
@@ -69,7 +73,6 @@ def mark_progress(
         ]
 
     # Save memory only when the roadmap belongs to a CV.
-    
     if roadmap.cv_id is not None:
         memory = get_memory(roadmap.cv_id) or UserMemory(
             cv_id=roadmap.cv_id,
@@ -82,13 +85,21 @@ def mark_progress(
             "target_level": item.target_level,
         }
 
-        if status == "done" and item.skill not in memory.current_skills:
-            memory.current_skills.append(item.skill)
+        if status == "done":
+            if item.skill not in memory.current_skills:
+                memory.current_skills.append(item.skill)
+        else:
+            # No longer done: it is not a current skill any more.
+            memory.current_skills = [
+                current
+                for current in memory.current_skills
+                if current.casefold() != item.skill.casefold()
+            ]
 
         memory.updated_at = datetime.now(timezone.utc)
 
         event_type = {
-            "todo": "roadmap_updated",
+            "todo": "skill_reset",
             "in_progress": "skill_started",
             "done": "skill_completed",
         }[status]

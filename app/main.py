@@ -7,7 +7,7 @@ from functools import lru_cache
 from typing import Literal
 
 import openai
-from fastapi import HTTPException
+from fastapi import HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -81,7 +81,9 @@ def http_errors():
         raise HTTPException(status_code=503, detail=str(error)) from error
 
     except ValueError as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
+        # "CV with ID ... was not found." -> 404; any other invalid input -> 422.
+        status_code = 404 if "not found" in str(error).casefold() else 422
+        raise HTTPException(status_code=status_code, detail=str(error)) from error
 
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
@@ -109,7 +111,7 @@ def get_flow(flow_id: str) -> Flow:
 
 
 @app.get("/careers/{cv_id}")
-async def careers(cv_id: int, top_n: int = 5):
+async def careers(cv_id: int, top_n: int = Query(default=5, ge=1, le=20)):
     from module2.career_vector_store import get_career_collection
     from module2.cv_career_recommendation import get_career_recommendations
 
@@ -125,6 +127,17 @@ async def careers(cv_id: int, top_n: int = 5):
 
     except FileNotFoundError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+def merge_skills(existing: list[str], new: list[str]) -> list[str]:
+    """Existing skills first, then new ones, without case-insensitive duplicates."""
+
+    merged = {}
+
+    for skill in [*existing, *new]:
+        merged.setdefault(skill.casefold(), skill)
+
+    return list(merged.values())
 
 
 def start_flow(cv_id: int, analysis: GapAnalysisResult) -> dict:
@@ -145,26 +158,32 @@ def start_flow(cv_id: int, analysis: GapAnalysisResult) -> dict:
     if analysis.job_title:
         memory.target_career = analysis.job_title
 
-    memory.current_skills = [
-        item.skill for item in analysis.skill_evidence
-    ]
+    # Add the CV skills, but keep skills already remembered
+    # (for example, skills the user finished in the roadmap).
+    memory.current_skills = merge_skills(
+        memory.current_skills,
+        [item.skill for item in analysis.skill_evidence],
+    )
     memory.updated_at = datetime.now(timezone.utc)
-    save_memory(memory)
 
-    add_memory_event(
-        MemoryEvent(
-            cv_id=cv_id,
-            event_type="career_selected",
-            details={
-                "target_career": analysis.job_title,
-                "matched_skills": analysis.matched_skills,
-            },
-        )
+    event = MemoryEvent(
+        cv_id=cv_id,
+        event_type="career_selected",
+        details={
+            "target_career": analysis.job_title,
+            "matched_skills": analysis.matched_skills,
+        },
     )
 
     flow_id = uuid.uuid4().hex
     flow = Flow(cv_id=cv_id, analysis=analysis, session=session)
-    save_flow(flow_id, cv_id, flow.model_dump(mode="json"))
+
+    # Memory, event and flow are saved together: all or nothing.
+    with Session(get_engine()) as db:
+        save_memory(memory, db)
+        add_memory_event(event, db)
+        save_flow(flow_id, cv_id, flow.model_dump(mode="json"), db)
+        db.commit()
 
     return {
         "flow_id": flow_id,

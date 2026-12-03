@@ -211,3 +211,20 @@ def test_delete_nonexistent_cv(client, monkeypatch):
     response = client.delete("/cv/999")
 
     assert response.status_code == 404
+
+
+def test_upload_llm_timeout_returns_504(client, monkeypatch):
+    import httpx
+    import openai
+
+    def fake_process(file_path, original_filename):
+        raise openai.APITimeoutError(request=httpx.Request("POST", "https://example.com"))
+
+    monkeypatch.setattr(api, "process_cv_file", fake_process)
+
+    response = client.post(
+        "/cv/upload",
+        files={"file": ("Mai_CV.pdf", b"Fake PDF content", "application/pdf")},
+    )
+
+    assert response.status_code == 504

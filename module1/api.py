@@ -6,6 +6,8 @@ import logging
 from contextlib import asynccontextmanager
 from starlette.concurrency import run_in_threadpool
 import secrets
+
+import openai
 from fastapi import FastAPI, UploadFile, File, HTTPException, Request, Query
 from fastapi.responses import JSONResponse
 
@@ -130,6 +132,22 @@ async def upload_cv(file: UploadFile = File(...)):
             "message": "CV uploaded and processed successfully.",
             "profile": profile
         }
+
+    except openai.APITimeoutError as error:
+        logger.warning("LLM timeout while processing CV")
+
+        raise HTTPException(
+            status_code=504,
+            detail="The LLM did not answer in time. Try again."
+        ) from error
+
+    except openai.APIError as error:
+        logger.warning("LLM error while processing CV: %s", error.__class__.__name__)
+
+        raise HTTPException(
+            status_code=502,
+            detail=f"The LLM request failed: {error.__class__.__name__}."
+        ) from error
 
     except ValueError as error:
         logger.warning("CV validation error: %s", error)

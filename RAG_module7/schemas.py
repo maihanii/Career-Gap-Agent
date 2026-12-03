@@ -8,6 +8,7 @@ MemoryEventType = Literal[
     "assessment_completed",
     "skill_started",
     "skill_completed",
+    "skill_reset",
     "roadmap_created",
     "roadmap_updated",
     "reassessment_completed",
