@@ -26,6 +26,7 @@ def test_career_gap_starts_a_flow(monkeypatch):
 
     with (
         patch("app.main.careers_by_id", return_value={"ds-1": CAREER}),
+        patch("module2.career_discovery_agent.is_assessment_supported", return_value=True),
         patch("module4.gap_agent.analyze_career_gap", return_value=analysis) as analyze,
         patch("app.main.start_flow", return_value={"flow_id": "x"}) as start,
     ):
@@ -35,3 +36,17 @@ def test_career_gap_starts_a_flow(monkeypatch):
     assert response.json() == {"flow_id": "x"}
     analyze.assert_called_once_with(1, CAREER)
     start.assert_called_once_with(1, analysis)
+
+
+def test_unsupported_career_returns_409(monkeypatch):
+    monkeypatch.setenv("API_KEY", "test-api-key")
+
+    with (
+        patch("app.main.careers_by_id", return_value={"ds-1": CAREER}),
+        patch("module2.career_discovery_agent.is_assessment_supported", return_value=False),
+        patch("module4.gap_agent.analyze_career_gap") as analyze,
+    ):
+        response = client.post("/gap/career", json={"cv_id": 1, "career_id": "ds-1"})
+
+    assert response.status_code == 409
+    analyze.assert_not_called()

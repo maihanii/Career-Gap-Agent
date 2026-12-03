@@ -207,6 +207,7 @@ class CareerGapRequest(BaseModel):
 def gap_from_career(request: CareerGapRequest):
     """Gap analysis for a career picked from /careers (no job description needed)."""
 
+    from module2.career_discovery_agent import is_assessment_supported
     from module4.gap_agent import analyze_career_gap
 
     with http_errors():
@@ -214,6 +215,13 @@ def gap_from_career(request: CareerGapRequest):
 
     if career is None:
         raise HTTPException(status_code=404, detail="Unknown career_id.")
+
+    # Same rule as /careers (assessment_supported), so the two never disagree.
+    if not is_assessment_supported(career):
+        raise HTTPException(
+            status_code=409,
+            detail="Assessment and roadmap are not supported for this career yet.",
+        )
 
     with http_errors():
         analysis = analyze_career_gap(request.cv_id, career)
