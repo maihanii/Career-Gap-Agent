@@ -188,10 +188,3 @@ def _compute_semantic_match(graph: nx.DiGraph, text: str) -> ConceptMatch:
         method="semantic",
         score=min(score, 1.0),
     )
-
-def resolve_concepts(
-    graph: nx.DiGraph,
-    texts: list[str],
-    use_semantic: bool = True,
-) -> list[ConceptMatch]:
-    return [resolve_concept(graph, text, use_semantic) for text in texts]

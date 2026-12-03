@@ -1,6 +1,6 @@
-
 """Persistent ChromaDB access for Career Discovery embeddings."""
 
+import logging
 from functools import lru_cache
 from pathlib import Path
 
@@ -9,6 +9,8 @@ import numpy as np
 
 from module2.semantic_matcher import MODEL_NAME
 from module2.requirement_filter import is_academic_research_requirement
+
+logger = logging.getLogger(__name__)
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -104,16 +106,17 @@ def load_all_career_embeddings():
             field_data["indices"].append(offset + index)
 
         offset += batch_length
-        print(f"Loaded {offset} / {total_count} embeddings.")
+        logger.debug("Loaded %d / %d embeddings.", offset, total_count)
 
     if all_embeddings is None or offset != total_count:
         raise RuntimeError(
             f"Incomplete embedding load: {offset} / {total_count}."
         )
 
-    print(
-        f"Successfully loaded {total_count} career embeddings "
-        f"with dimension {all_embeddings.shape[1]}."
+    logger.info(
+        "Loaded %d career embeddings with dimension %d.",
+        total_count,
+        all_embeddings.shape[1],
     )
 
     return all_embeddings, career_data

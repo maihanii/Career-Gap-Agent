@@ -31,10 +31,6 @@ GENERIC_SKILL_WEIGHT = 0.25
 CAREER_DIRECTION_TOP_N = 3
 MAX_SKILLS_FOR_SCORE = 20
 
-ALIGNMENT_DEBUG = False
-
-EVIDENCE_DEBUG_CAREERS: set[str] = set()
-
 GENERIC_SKILL_PHRASES = {
     "create solutions to problems",
     "use communication techniques",
@@ -556,7 +552,6 @@ def match_skill_group(
     evidence_vectors,
     evidence_thresholds,
     exact_skill_keys,
-    debug_label=None,
 ):
     if not career_skills:
         return None, [], []
@@ -636,14 +631,6 @@ def match_skill_group(
             eff_weight * semantic_score
         )
 
-        if debug_label:
-            print(
-                f"[EVIDENCE] {debug_label} | "
-                f"{best_similarity:.3f} | "
-                f"{skill!r} <- "
-                f"{evidence_texts[best_index]!r}"
-            )
-
     average_weight = total_weight / len(weighted_skills)
     max_weight = MAX_SKILLS_FOR_SCORE * average_weight
     denominator = min(total_weight, max_weight)
@@ -651,47 +638,6 @@ def match_skill_group(
     score = earned_weight / denominator
 
     return float(np.clip(score, 0.0, 1.0)), matched, missing
-
-
-def check_alignment(
-    career,
-    career_index,
-    required_docs,
-):
-    if not ALIGNMENT_DEBUG:
-        return
-
-    expected = {
-        normalize_skill_name(
-            get_skill_name_and_weight(item)[0]
-        )
-        for item in (
-            get_value(career, "required_skills", []) or []
-        )
-    }
-
-    expected.discard("")
-
-    stored = {
-        normalize_skill_name(doc)
-        for doc in required_docs
-    }
-
-    stored.discard("")
-
-    if not expected or not stored:
-        return
-
-    overlap = (
-        len(expected & stored) / len(stored)
-    )
-
-    if overlap < 0.5:
-        print(
-            f"[ALIGNMENT] index={career_index} "
-            f"title={get_value(career, 'title', '')!r} "
-            f"overlap={len(expected & stored)}/{len(stored)}"
-        )
 
 
 def get_skill_score(
@@ -711,12 +657,6 @@ def get_skill_score(
             career_index,
             "optional_skill",
         )
-    )
-
-    check_alignment(
-        career,
-        career_index,
-        required_docs,
     )
 
     if not required_docs and not optional_docs:
@@ -768,21 +708,6 @@ def get_skill_score(
 
     exact_skill_keys.discard("")
 
-    title = get_value(career, "title", "")
-    title_key = normalize_text(title)
-
-    debug_required = (
-        f"{title} / required"
-        if title_key in EVIDENCE_DEBUG_CAREERS
-        else None
-    )
-
-    debug_optional = (
-        f"{title} / optional"
-        if title_key in EVIDENCE_DEBUG_CAREERS
-        else None
-    )
-
     required_score, matched_required, missing_required = (
         match_skill_group(
             required_skills,
@@ -791,7 +716,6 @@ def get_skill_score(
             evidence_vectors,
             evidence_thresholds,
             exact_skill_keys,
-            debug_required,
         )
     )
 
@@ -803,7 +727,6 @@ def get_skill_score(
             evidence_vectors,
             evidence_thresholds,
             exact_skill_keys,
-            debug_optional,
         )
     )
 

@@ -11,6 +11,8 @@ An AI-powered career guidance system that analyzes CVs, recommends suitable care
 - **module5**: Adaptive assessment and evaluation.
 - **module6**: Personalized learning roadmaps, resource recommendations, and progress tracking.
 - **RAG_module7**: Retrieval-Augmented Generation (RAG), knowledge retrieval, and user memory.
+- **orchestrator**: Decides which agent or service runs next for a user (see below).
+- **app**: The FastAPI application that connects all modules (`app/main.py`).
 
 ## Setup
 
@@ -53,25 +55,6 @@ Run the roadmap demo:
 python -m module6.demo <cv_id>
 ```
 
-## API Documentation
-
-After starting the API, interactive documentation is available at:
-
-- Swagger UI: `http://127.0.0.1:8000/docs`
-- ReDoc: `http://127.0.0.1:8000/redoc`
-
-## Tests
-
-Run the complete test suite:
-
-```bash
-pytest -q
-```
-
-## Data Sources
-
-Career data is based on ESCO (European Skills, Competences, Qualifications and Occupations) by the European Commission. Please credit ESCO as the data source.
-
 ## Orchestrator
 
 `orchestrator/orchestrator.py` decides which part of the system runs next for a user.
@@ -97,7 +80,33 @@ The routing rules are in `decide()` (rule-based and unit-tested).
 
 - `GET /orchestrator/agents` - agents, services and storage with their modules.
 - `GET /orchestrator/{cv_id}/next` - the next step, the reason and the endpoint to call.
+- `GET /memory/{cv_id}` - what the system remembers about the user, and the event history.
 - `POST /orchestrator/{cv_id}/run` - runs the automatic steps
   (career discovery -> gap -> assessment start, roadmap, apply reassessment)
   and stops when the user is needed (CV upload, answering questions, learning).
   Optional body: `{"career_id": "...", "job_description": "...", "hours_per_week": 8}`.
+
+## API Documentation
+
+After starting the API, interactive documentation is available at:
+
+- Swagger UI: `http://127.0.0.1:8000/docs`
+- ReDoc: `http://127.0.0.1:8000/redoc`
+
+## Tests
+
+Fast tests (no embedding model, ChromaDB or LLM needed; uses a temporary SQLite database):
+
+```bash
+pytest -q
+```
+
+Slow integration tests (need the embedding model, ChromaDB and the private question bank):
+
+```bash
+pytest -q -m integration
+```
+
+## Data Sources
+
+Career data is based on ESCO (European Skills, Competences, Qualifications and Occupations) by the European Commission. Please credit ESCO as the data source.

@@ -28,6 +28,7 @@ from RAG_module7.memory_store import (
     add_memory_event,
     get_latest_roadmap,
     get_memory,
+    get_memory_history,
     save_memory,
     save_roadmap,
     update_latest_roadmap,
@@ -567,6 +568,18 @@ def apply_reassessment(cv_id: int, flow_id: str):
         session.commit()
 
     return new_roadmap
+
+
+@app.get("/memory/{cv_id}")
+def user_memory(cv_id: int):
+    """What the system remembers about this user, and the history of events."""
+
+    memory = get_memory(cv_id)
+
+    if memory is None:
+        raise HTTPException(status_code=404, detail="Nothing is remembered for this CV yet.")
+
+    return {"memory": memory, "history": get_memory_history(cv_id)}
 
 
 class RAGRequest(BaseModel):

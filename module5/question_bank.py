@@ -69,9 +69,3 @@ def get_questions_for_concept(
     matching = [q for q in bank.questions if q.concept_id == concept_id]
 
     return sorted(matching, key=lambda q: (q.difficulty, q.question_id))
-
-
-def concepts_with_questions(bank: QuestionBankData | None = None) -> set[str]:
-    bank = bank or get_bank()
-
-    return {q.concept_id for q in bank.questions}

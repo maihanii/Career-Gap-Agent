@@ -85,17 +85,3 @@ def get_flow_data(flow_id: str) -> dict | None:
             return None
 
         return record.data
-
-
-def delete_flow(flow_id: str) -> bool:
-    """Delete one assessment flow."""
-
-    with Session(get_engine()) as db:
-        record = db.get(AssessmentFlowRecord, flow_id)
-
-        if record is None:
-            return False
-
-        db.delete(record)
-        db.commit()
-        return True
