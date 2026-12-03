@@ -1,3 +1,5 @@
+import pytest
+
 from module4.gap_agent import run_gap_analysis
 from module4.root_cause import collect_concepts_to_assess
 from module4.schemas import (
@@ -130,6 +132,7 @@ def test_reassessment_from_session():
     assert [g.concept_id for g in result.new_gaps] == ["numpy"]
 
 
+@pytest.mark.integration  # needs the real (private) question bank
 def test_full_pipeline_module4_to_module6():
     """Real graph and real question bank: gap analysis -> assessment -> roadmap."""
 

@@ -1,5 +1,4 @@
 ﻿import re
-from copy import deepcopy
 
 ACADEMIC_REQUIREMENT_PATTERNS = [
     re.compile(r"\bacademic research\b", re.IGNORECASE),
@@ -48,5 +47,3 @@ def is_academic_research_requirement(text):
         pattern.search(normalized)
         for pattern in ACADEMIC_REQUIREMENT_PATTERNS
     )
-
-

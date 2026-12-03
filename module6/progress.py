@@ -1,8 +1,7 @@
-
 """Progress tracking and re-planning (used by Progress & Reassessment).
 
 - mark items as todo / in_progress / done, and see what to learn next,
-- after a reassessment, build a new roadmap versi8on.
+- after a reassessment, build a new roadmap version.
   Finished work is never planned again.
 """
 

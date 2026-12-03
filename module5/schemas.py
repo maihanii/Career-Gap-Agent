@@ -7,9 +7,10 @@ class Question(BaseModel):
     """One multiple-choice question that tests one concept."""
 
     question_id: str
-    concept_id: str 
+    concept_id: str
     text: str
-    options: list[str] = Field(min_length=2)
+    # At most 4 options: the verifier and the generator use the letters A-D.
+    options: list[str] = Field(min_length=2, max_length=4)
     correct_index: int = Field(ge=0)
     difficulty: int = Field(default=1, ge=1, le=5)
     explanation: str = ""
@@ -18,6 +19,15 @@ class Question(BaseModel):
     def check_correct_index(self):
         if self.correct_index >= len(self.options):
             raise ValueError("correct_index is outside the options list.")
+
+        cleaned = [option.strip().casefold() for option in self.options]
+
+        if any(not option for option in cleaned):
+            raise ValueError("Options must not be empty.")
+
+        if len(set(cleaned)) != len(cleaned):
+            raise ValueError("Options must be different from each other.")
+
         return self
 
 
