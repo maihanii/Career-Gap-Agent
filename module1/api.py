@@ -8,7 +8,8 @@ from starlette.concurrency import run_in_threadpool
 import secrets
 
 import openai
-from fastapi import FastAPI, UploadFile, File, HTTPException, Request, Query
+from fastapi import FastAPI, UploadFile, File, HTTPException, Request, Query, Security
+from fastapi.security import APIKeyHeader
 from fastapi.responses import JSONResponse
 
 from module1.database import (
@@ -37,11 +38,16 @@ async def lifespan(app: FastAPI):
 
     yield
 
+# Declares the X-API-Key header in the OpenAPI schema, so Swagger (/docs) shows
+# an "Authorize" button and sends the key. The check itself is the middleware below.
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
 app = FastAPI(
     title="Career Gap Agent API",
     description="API for uploading CVs and managing extracted profiles.",
     version="1.0.0",
     lifespan=lifespan,
+    dependencies=[Security(api_key_header)],
 )
 
 
