@@ -7,6 +7,7 @@ from module3.schemas import ConceptMatch
 SEMANTIC_THRESHOLD = 0.80
 
 _SEMANTIC_CACHE_KEY = "_semantic_label_embeddings"
+_QUERY_CACHE_KEY = "_semantic_query_results"
 
 def _normalize(text: str) -> str:
     text = re.sub(r"[^\w\s/+#.-]", " ", text.casefold())
@@ -131,6 +132,18 @@ def resolve_concept(
 
 
 def _semantic_match(graph: nx.DiGraph, text: str) -> ConceptMatch:
+    """Semantic lookup, remembered per text: one skill is embedded only once."""
+
+    results = graph.graph.setdefault(_QUERY_CACHE_KEY, {})
+    key = _normalize(text)
+
+    if key not in results:
+        results[key] = _compute_semantic_match(graph, text)
+
+    return results[key].model_copy(update={"query": text})
+
+
+def _compute_semantic_match(graph: nx.DiGraph, text: str) -> ConceptMatch:
     from module2.semantic_matcher import encode_texts
 
     cached = graph.graph.get(_SEMANTIC_CACHE_KEY)

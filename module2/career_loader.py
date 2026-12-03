@@ -1,6 +1,7 @@
 """Load career data from ESCO and merge AI-generated enrichment."""
 
 import json
+from functools import lru_cache
 from pathlib import Path
 from module2.schemas import CareerSchema
 
@@ -15,11 +16,16 @@ ENRICHMENT_FIELDS = (
     "career_direction_keywords",
 )
 
+@lru_cache(maxsize=2)
 def load_careers(
     dataset_path: str | Path = DATASET_PATH,
     enrichment_path: str | Path = ENRICHMENT_PATH,
 ) -> list[CareerSchema]:
-    """Load ESCO careers and merge enrichment data."""
+    """Load ESCO careers and merge enrichment data.
+
+    Cached: the two JSON files (about 10 MB) are read once per process.
+    Treat the returned list as read-only.
+    """
 
     dataset_file = Path(dataset_path)
     enrichment_file = Path(enrichment_path)
