@@ -140,6 +140,28 @@ def clean_texts(values):
     return result
 
 
+MAX_PHRASE_WORDS = 12
+
+
+def phrase_grams(texts):
+    """Every run of 1..MAX_PHRASE_WORDS words in the normalized texts.
+
+    A normalized phrase is inside a normalized text as whole words exactly
+    when it is one of these runs, so matching becomes a set lookup.
+    """
+
+    grams = set()
+
+    for text in texts:
+        words = normalize_text(text).split()
+
+        for start in range(len(words)):
+            for end in range(start + 1, min(start + MAX_PHRASE_WORDS, len(words)) + 1):
+                grams.add(" ".join(words[start:end]))
+
+    return grams
+
+
 def contains_phrase(text, phrase):
     text = normalize_text(text)
     phrase = normalize_text(phrase)
@@ -779,14 +801,13 @@ def score_keywords(
         )
 
     scores = []
+    grams = phrase_grams(user_texts)
 
     for index, keyword in enumerate(keywords):
         short = esco_short_name(keyword)
-        
-        if any(
-            contains_phrase(text, keyword)
-            or (short and contains_phrase(text, short))
-            for text in user_texts
+
+        if normalize_text(keyword) in grams or (
+            short and normalize_text(short) in grams
         ):
             scores.append(1.0)
             continue
@@ -884,9 +905,9 @@ STRONG_SCORE = 0.5
 WEAK_SCORE = 0.35
 
 FIT_LEVELS = [
-    (50, "Strong fit"),
-    (35, "Good fit"),
-    (20, "Partial fit"),
+    (65, "Strong fit"),
+    (50, "Good fit"),
+    (30, "Partial fit"),
     (0, "Weak fit"),
 ]
 

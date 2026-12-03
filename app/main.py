@@ -110,6 +110,51 @@ def get_flow(flow_id: str) -> Flow:
     return Flow.model_validate(data)
 
 
+@app.get("/health/ready")
+def readiness(warm: bool = False):
+    """Is everything ready? warm=true also loads the embedding model and the career data."""
+
+    import os
+    from pathlib import Path
+
+    from fastapi.responses import JSONResponse
+    from sqlalchemy import text
+
+    from module2.career_vector_store import CHROMA_PATH
+    from module5.question_bank import DEFAULT_BANK_PATH
+
+    checks = {}
+
+    try:
+        with get_engine().connect() as connection:
+            connection.execute(text("SELECT 1"))
+        checks["database"] = True
+    except Exception:
+        checks["database"] = False
+
+    checks["llm_configured"] = bool(
+        os.getenv("OPENROUTER_API_KEY") and os.getenv("OPENROUTER_MODEL")
+    )
+    checks["question_bank"] = Path(
+        os.getenv("QUESTION_BANK_PATH") or DEFAULT_BANK_PATH
+    ).is_file()
+    checks["career_vector_store"] = (CHROMA_PATH / "chroma.sqlite3").is_file()
+
+    if warm and checks["career_vector_store"]:
+        from module2.career_vector_store import load_all_career_embeddings
+        from module2.semantic_matcher import get_model
+
+        get_model()
+        load_all_career_embeddings()
+
+    ready = all(checks.values())
+
+    return JSONResponse(
+        status_code=200 if ready else 503,
+        content={"ready": ready, "checks": checks},
+    )
+
+
 @app.get("/careers/{cv_id}")
 async def careers(cv_id: int, top_n: int = Query(default=5, ge=1, le=20)):
     from module2.career_vector_store import get_career_collection

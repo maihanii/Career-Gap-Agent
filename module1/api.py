@@ -38,8 +38,7 @@ async def lifespan(app: FastAPI):
 
     yield
 
-# Declares the X-API-Key header in the OpenAPI schema, so Swagger (/docs) shows
-# an "Authorize" button and sends the key. The check itself is the middleware below.
+
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 app = FastAPI(
@@ -50,9 +49,7 @@ app = FastAPI(
     dependencies=[Security(api_key_header)],
 )
 
-
-PUBLIC_PATHS = {"/health", "/docs", "/openapi.json", "/redoc"}
-
+PUBLIC_PATHS = {"/health", "/health/ready", "/docs", "/openapi.json", "/redoc"}
 
 @app.middleware("http")
 async def require_api_key(request: Request, call_next):

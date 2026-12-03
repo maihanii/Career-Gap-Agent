@@ -35,7 +35,22 @@ ACADEMIC_REQUIREMENT_PATTERNS = [
     re.compile(r"\bacademic lecturer\b", re.IGNORECASE),
     re.compile(r"\bprofessor of\b", re.IGNORECASE),
     re.compile(r"\bacademic dean\b", re.IGNORECASE),
+
+
+    re.compile(r"^perform scientific research$", re.IGNORECASE),
+    re.compile(r"\bresearch funding\b", re.IGNORECASE),
+    re.compile(r"\bevaluate research activities\b", re.IGNORECASE),
+    re.compile(r"\bintegrity principles in research\b", re.IGNORECASE),
+    re.compile(r"\bopen innovation in research\b", re.IGNORECASE),
+    re.compile(r"\bresearch across disciplines\b", re.IGNORECASE),
+    re.compile(r"\bresearch and professional environments\b", re.IGNORECASE),
+    re.compile(r"\bimpact of science on policy\b", re.IGNORECASE),
+    re.compile(r"\bresearchers and scientists\b", re.IGNORECASE),
+    re.compile(r"\bopen publications\b", re.IGNORECASE),
+    re.compile(r"\bgender dimension in research\b", re.IGNORECASE),
+    re.compile(r"\bscientific and research activities\b", re.IGNORECASE),
 ]
+
 
 def is_academic_research_requirement(text):
     if not isinstance(text, str):
