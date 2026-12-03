@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from module1.skill_normalizer import normalize_skills
+from module3.concept_resolver import resolve_concept
 from module3.graph_store import get_concept, get_graph
 from module4.schemas import JobRequirements
 
@@ -18,17 +19,29 @@ def _esco_map() -> dict[str, str]:
 
 
 def to_graph_vocabulary(names: list[str]) -> list[str]:
-    """Rename ESCO phrases ("use databases") to graph concepts ("SQL").
+    """Keep only requirements that are knowledge-graph concepts, named as in the graph.
 
-    Unmapped phrases are kept as they are, so nothing is lost.
+    ESCO phrases are mapped first ("use databases" -> "SQL"), then exact
+    names and aliases are checked. Everything else is dropped: long ESCO
+    duties like "interpret current data" never appear word for word in a CV,
+    so keeping them would turn almost every requirement into a fake gap.
     """
 
     graph = get_graph()
     result = []
 
     for name in names:
+        if not isinstance(name, str) or not name.strip():
+            continue
+
         concept = get_concept(graph, _esco_map().get(name.strip().casefold(), ""))
-        result.append(concept.name if concept else name)
+
+        if concept is None:
+            match = resolve_concept(graph, name)  # exact name or alias only
+            concept = get_concept(graph, match.concept_id) if match.concept_id else None
+
+        if concept is not None:
+            result.append(concept.name)
 
     return result
 
@@ -71,10 +84,25 @@ def job_from_career(career) -> JobRequirements:
     preferred = list(_get(career, "optional_skills") or [])
     preferred += list(_get(career, "optional_knowledge") or [])
 
+    required_skills = normalize_skills(to_graph_vocabulary(required))
+    required_keys = {skill.casefold() for skill in required_skills}
+
+    preferred_skills = [
+        skill
+        for skill in normalize_skills(to_graph_vocabulary(preferred))
+        if skill.casefold() not in required_keys
+    ]
+
+    if not required_skills and not preferred_skills:
+        raise ValueError(
+            f"'{title}' is outside the current knowledge graph "
+            "(no requirement maps to a known concept), so it cannot be assessed yet."
+        )
+
     return JobRequirements(
         job_title=title,
-        required_skills=normalize_skills(to_graph_vocabulary(required)),
-        preferred_skills=normalize_skills(to_graph_vocabulary(preferred)),
+        required_skills=required_skills,
+        preferred_skills=preferred_skills,
         education_requirements=normalize_skills(
             list(_get(career, "relevant_education_fields") or [])
         ),

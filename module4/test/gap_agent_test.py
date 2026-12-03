@@ -231,7 +231,29 @@ def test_career_adapter_builds_job_requirements():
 
     assert result.job_title == "Data Analyst"
     assert result.required_skills == ["SQL", "Python", "Statistics"]
-    assert result.preferred_skills == ["Tableau"]
+    # Tableau is not in the knowledge graph, so it is not turned into a gap.
+    assert result.preferred_skills == []
+
+
+def test_career_adapter_maps_esco_phrases_and_drops_duties():
+    from module4.career_adapter import job_from_career
+
+    career = {
+        "title": "Data Scientist",
+        "required_skills": ["use databases", "interpret current data"],
+        "required_knowledge": ["Python (computer programming)"],
+    }
+    result = job_from_career(career)
+
+    assert result.required_skills == ["SQL", "Python"]
+
+
+def test_career_outside_the_graph_is_rejected():
+    import pytest
+    from module4.career_adapter import job_from_career
+
+    with pytest.raises(ValueError, match="outside the current knowledge graph"):
+        job_from_career({"title": "Nurse", "required_skills": ["care for patients"]})
 
 def test_claimed_skill_creates_hidden_gap():
     cv = {"skills": ["Machine Learning", "Python"]}
