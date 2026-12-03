@@ -101,12 +101,55 @@ def _retrieve_learning_resources(query: str):
     return sorted(results, key=lambda item: item[0], reverse=True)
 
 
+def _matching_career_titles(target_career: str, titles: set[str]) -> set[str]:
+    """ESCO titles that fit the user's target, e.g. 'Senior Data Analyst - Product' -> 'data analyst'.
+
+    Exact match first, then the longest ESCO title found inside the target
+    (or the target inside a title). Returns an empty set when nothing fits.
+    """
+
+    target = " ".join(_tokenize_ordered(target_career))
+
+    if not target:
+        return set()
+
+    if target in titles:
+        return {target}
+
+    found = [
+        title
+        for title in titles
+        if re.search(rf"(?<!\w){re.escape(title)}(?!\w)", target)
+        or re.search(rf"(?<!\w){re.escape(target)}(?!\w)", title)
+    ]
+
+    if not found:
+        return set()
+
+    longest = max(len(title) for title in found)
+
+    return {title for title in found if len(title) == longest}
+
+
+def _tokenize_ordered(text: str) -> list[str]:
+    return re.findall(r"\b\w+\b", (text or "").casefold())
+
+
 def _retrieve_career_knowledge(
     query: str,
     top_k: int,
     target_career: str | None,
 ):
     embeddings, career_data = load_all_career_embeddings()
+
+    wanted_titles = set()
+
+    if target_career:
+        titles = {
+            " ".join(_tokenize_ordered(career["career_title"]))
+            for career in career_data.values()
+        }
+        wanted_titles = _matching_career_titles(target_career, titles)
 
     query_embedding = encode_texts([query])
 
@@ -118,10 +161,10 @@ def _retrieve_career_knowledge(
     candidate_indices = []
 
     for career_index, career in career_data.items():
-        if target_career and (
-            career["career_title"].casefold()
-            != target_career.casefold()
-        ):
+        title = " ".join(_tokenize_ordered(career["career_title"]))
+
+        # No matching ESCO title: search every career instead of returning nothing.
+        if wanted_titles and title not in wanted_titles:
             continue
 
         for category, field in career["categories"].items():
@@ -131,9 +174,6 @@ def _retrieve_career_knowledge(
             candidate_indices.extend(field["indices"])
 
     if not candidate_indices:
-        if target_career:
-            return []
-
         candidate_indices = list(range(len(embeddings)))
 
     candidate_indices = np.asarray(candidate_indices, dtype=np.int64)

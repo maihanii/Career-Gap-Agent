@@ -1,4 +1,3 @@
-
 from RAG_module7 import rag_pipeline
 from RAG_module7.schemas import UserMemory, RAGResponse
 
@@ -31,7 +30,7 @@ def test_rag_pipeline_includes_user_memory(monkeypatch):
 
     class FakeLLM:
         def invoke(self, prompt):
-            captured["prompt"] = prompt
+            captured["prompt"] = "\n".join(message.content for message in prompt)
             return type("Response", (), {"content": "Test answer"})()
 
     monkeypatch.setattr(rag_pipeline, "get_llm", lambda: FakeLLM())
@@ -78,7 +77,7 @@ def test_rag_pipeline_includes_roadmap(monkeypatch):
 
     class FakeLLM:
         def invoke(self, prompt):
-            captured["prompt"] = prompt
+            captured["prompt"] = "\n".join(message.content for message in prompt)
             return type("Response", (), {"content": "Test answer"})()
 
     monkeypatch.setattr(rag_pipeline, "get_llm", lambda: FakeLLM())
