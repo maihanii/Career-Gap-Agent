@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from module4.demo import SAMPLE_JOB
-from module4.root_cause import collect_concepts_to_assess
+from module4.root_cause import collect_assessment_targets
 from module5.assessment_session import next_question, start_session, submit_answer
 from module5.demo import QuitAssessment, ask, print_report
 from module5.validator import apply_results, build_report
@@ -86,7 +86,8 @@ def build_roadmap(cv_id: int, job_description: str, hours_per_week: float = 8.0)
 
     result = analyze_job_gap(cv_id=cv_id, job_description=job_description)
 
-    targets = [cid for cid, _, _ in collect_concepts_to_assess(result.root_cause_hypotheses)]
+    # Same target selection as the API: missing skills, skills to verify, then prerequisites.
+    targets = collect_assessment_targets(result)
     session = start_session(targets, cv_id=cv_id)
     report = None
 

@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from module4.demo import SAMPLE_JOB
-from module4.root_cause import collect_concepts_to_assess
+from module4.root_cause import collect_assessment_targets
 from module5.assessment_session import next_question, start_session, submit_answer
 from module5.schemas import AssessmentReport, Question
 from module5.validator import apply_results, build_report
@@ -80,10 +80,11 @@ def main():
 
     result = analyze_job_gap(cv_id=cv_id, job_description=job_description)
 
-    targets = [cid for cid, _, _ in collect_concepts_to_assess(result.root_cause_hypotheses)]
+    # Same target selection as the API: missing skills, skills to verify, then prerequisites.
+    targets = collect_assessment_targets(result)
 
     if not targets:
-        print("The gap analysis found no suspected root causes to test.")
+        print("The gap analysis found nothing to assess.")
         return
 
     session = start_session(targets, cv_id=cv_id)
