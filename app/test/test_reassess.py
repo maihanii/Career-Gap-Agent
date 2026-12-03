@@ -53,7 +53,8 @@ def test_apply_reassessment_builds_a_new_version(monkeypatch):
                                       asked=2, correct=2, status=GapStatus.REJECTED)},
         finished=True,
     )
-    flow = Flow(cv_id=7, analysis=GapAnalysisResult(cv_id=7), session=session)
+    flow = Flow(cv_id=7, analysis=GapAnalysisResult(cv_id=7), session=session,
+                kind="reassessment")
 
     with (
         patch("app.main.get_flow_data", return_value=flow.model_dump(mode="json")),
@@ -71,12 +72,47 @@ def test_apply_reassessment_builds_a_new_version(monkeypatch):
     assert add_event.call_args.args[0].event_type == "roadmap_updated"
 
 
-def test_apply_without_answers_is_rejected(monkeypatch):
+def apply(flow):
+    with patch("app.main.get_flow_data", return_value=flow.model_dump(mode="json")):
+        return client.post("/roadmaps/7/reassess/abc/apply")
+
+
+def test_apply_unfinished_reassessment_is_rejected(monkeypatch):
     monkeypatch.setenv("API_KEY", "test-api-key")
 
-    flow = Flow(cv_id=7, analysis=GapAnalysisResult(cv_id=7), session=AssessmentSession(cv_id=7))
+    session = AssessmentSession(
+        cv_id=7,
+        queue=["sql"],
+        results={"sql": ConceptResult(concept_id="sql", concept_name="SQL", asked=1, correct=1)},
+    )
+    flow = Flow(cv_id=7, analysis=GapAnalysisResult(cv_id=7), session=session,
+                kind="reassessment")
 
-    with patch("app.main.get_flow_data", return_value=flow.model_dump(mode="json")):
-        response = client.post("/roadmaps/7/reassess/abc/apply")
+    response = apply(flow)
 
     assert response.status_code == 409
+    assert "Finish" in response.json()["detail"]
+
+
+def test_apply_with_a_normal_gap_flow_is_rejected(monkeypatch):
+    monkeypatch.setenv("API_KEY", "test-api-key")
+
+    flow = Flow(cv_id=7, analysis=GapAnalysisResult(cv_id=7),
+                session=AssessmentSession(cv_id=7, finished=True))
+
+    response = apply(flow)
+
+    assert response.status_code == 409
+    assert "not a reassessment" in response.json()["detail"]
+
+
+def test_apply_without_decided_results_is_rejected(monkeypatch):
+    monkeypatch.setenv("API_KEY", "test-api-key")
+
+    flow = Flow(cv_id=7, analysis=GapAnalysisResult(cv_id=7),
+                session=AssessmentSession(cv_id=7, finished=True), kind="reassessment")
+
+    response = apply(flow)
+
+    assert response.status_code == 409
+    assert "confirmed result" in response.json()["detail"]

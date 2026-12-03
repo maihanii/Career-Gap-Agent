@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, Integer, JSON, String, select
+from sqlalchemy import DateTime, Integer, JSON, String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -25,25 +25,38 @@ class AssessmentFlowRecord(Base):
     )
 
 
-def save_flow(flow_id: str, cv_id: int, data: dict) -> None:
-    """Insert or update one assessment flow."""
+def save_flow(
+    flow_id: str,
+    cv_id: int,
+    data: dict,
+    session: Session | None = None,
+) -> None:
+    """Insert or update one assessment flow.
 
-    with Session(get_engine()) as db:
-        record = db.get(AssessmentFlowRecord, flow_id)
+    With a session, nothing is committed here: the caller commits, so the
+    flow can be saved together with other records in one transaction.
+    """
 
-        if record is None:
-            record = AssessmentFlowRecord(
+    if session is None:
+        with Session(get_engine()) as db:
+            save_flow(flow_id, cv_id, data, db)
+            db.commit()
+        return
+
+    record = session.get(AssessmentFlowRecord, flow_id)
+
+    if record is None:
+        session.add(
+            AssessmentFlowRecord(
                 flow_id=flow_id,
                 cv_id=cv_id,
                 data=data,
             )
-            db.add(record)
-        else:
-            record.cv_id = cv_id
-            record.data = data
-            record.updated_at = datetime.now(timezone.utc)
-
-        db.commit()
+        )
+    else:
+        record.cv_id = cv_id
+        record.data = data
+        record.updated_at = datetime.now(timezone.utc)
 
 
 def get_flow_data(flow_id: str) -> dict | None:

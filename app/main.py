@@ -4,6 +4,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import lru_cache
+from typing import Literal
 
 import openai
 from fastapi import HTTPException
@@ -41,6 +42,8 @@ class Flow(BaseModel):
     cv_id: int
     analysis: GapAnalysisResult
     session: AssessmentSession
+    # "gap": started by /gap or /gap/career; "reassessment": started by /roadmaps/{cv_id}/reassess
+    kind: Literal["gap", "reassessment"] = "gap"
 
 
 class PublicQuestion(BaseModel):
@@ -249,12 +252,6 @@ def answer(flow_id: str, request: AnswerRequest):
         request.chosen_index,
     )
 
-    save_flow(
-        flow_id,
-        flow.cv_id,
-        flow.model_dump(mode="json"),
-    )
-
     upcoming = next_question(flow.session)
 
     body = {
@@ -301,18 +298,26 @@ def answer(flow_id: str, request: AnswerRequest):
         ]
 
         memory.updated_at = datetime.now(timezone.utc)
-        save_memory(memory)
 
-        add_memory_event(
-            MemoryEvent(
-                cv_id=flow.cv_id,
-                event_type=event_type,
-                details={
-                    "questions_asked": report.questions_asked,
-                    "knowledge_gaps": memory.knowledge_gaps,
-                },
-            )
+        event = MemoryEvent(
+            cv_id=flow.cv_id,
+            event_type=event_type,
+            details={
+                "questions_asked": report.questions_asked,
+                "knowledge_gaps": memory.knowledge_gaps,
+            },
         )
+
+        # The finished flow, the memory and the event are saved together:
+        # either all of them are stored or none of them.
+        with Session(get_engine()) as session:
+            save_flow(flow_id, flow.cv_id, flow.model_dump(mode="json"), session)
+            save_memory(memory, session)
+            add_memory_event(event, session)
+            session.commit()
+
+    else:
+        save_flow(flow_id, flow.cv_id, flow.model_dump(mode="json"))
 
     return body
 
@@ -452,6 +457,7 @@ def start_reassessment(cv_id: int):
             job_title=current_roadmap.target_career,
         ),
         session=session,
+        kind="reassessment",
     )
     save_flow(flow_id, cv_id, flow.model_dump(mode="json"))
 
@@ -470,10 +476,24 @@ def apply_reassessment(cv_id: int, flow_id: str):
     if flow.cv_id != cv_id:
         raise HTTPException(status_code=404, detail="Unknown flow_id.")
 
-    if not flow.session.results:
+    if flow.kind != "reassessment":
         raise HTTPException(
             status_code=409,
-            detail="Answer at least one question before applying the reassessment.",
+            detail="This flow is not a reassessment.",
+        )
+
+    if not flow.session.finished:
+        raise HTTPException(
+            status_code=409,
+            detail="Finish the reassessment questions before applying it.",
+        )
+
+    result = reassessment_from_session(flow.session)
+
+    if not result.skill_updates and not result.new_gaps:
+        raise HTTPException(
+            status_code=409,
+            detail="No skill has a confirmed result, so the roadmap would not change.",
         )
 
     current_roadmap = get_latest_roadmap(cv_id)
@@ -485,10 +505,7 @@ def apply_reassessment(cv_id: int, flow_id: str):
         )
 
     with http_errors():
-        new_roadmap = replan(
-            current_roadmap,
-            reassessment_from_session(flow.session),
-        )
+        new_roadmap = replan(current_roadmap, result)
 
     with Session(get_engine()) as session:
         save_roadmap(new_roadmap, session)
