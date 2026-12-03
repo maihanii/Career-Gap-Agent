@@ -19,8 +19,8 @@ from module5.assessment_session import next_question, start_session, submit_answ
 from module5.assessment_store import get_flow_data, save_flow
 from module5.schemas import AssessmentSession, Question
 from module5.validator import apply_results, build_report
-from module6.gap_adapter import roadmap_inputs
-from module6.progress import completion_percent, mark_progress
+from module6.gap_adapter import reassessment_from_session, roadmap_inputs
+from module6.progress import completion_percent, mark_progress, replan
 from module6.roadmap_agent import generate_roadmap
 from module6.schemas import Status, UserConstraints
 from RAG_module7.memory_agent import retrieve_memory
@@ -415,6 +415,99 @@ def update_progress(cv_id: int, request: ProgressRequest):
         "completion_percent": completion_percent(current_roadmap),
         "roadmap_version": current_roadmap.version,
     }
+
+
+@app.post("/roadmaps/{cv_id}/reassess")
+def start_reassessment(cv_id: int):
+    """Start a new assessment on the skills of the latest roadmap.
+
+    Answer it with POST /flows/{flow_id}/answer, then call
+    POST /roadmaps/{cv_id}/reassess/{flow_id}/apply to get the new roadmap.
+    """
+
+    current_roadmap = get_latest_roadmap(cv_id)
+
+    if current_roadmap is None:
+        raise HTTPException(
+            status_code=404,
+            detail="No roadmap found for this CV.",
+        )
+
+    targets = [item.key for item in current_roadmap.all_items()]
+
+    with http_errors():
+        session = start_session(targets, cv_id=cv_id)
+
+    if session.finished:
+        raise HTTPException(
+            status_code=409,
+            detail="No skill in this roadmap has assessment questions.",
+        )
+
+    flow_id = uuid.uuid4().hex
+    flow = Flow(
+        cv_id=cv_id,
+        analysis=GapAnalysisResult(
+            cv_id=cv_id,
+            job_title=current_roadmap.target_career,
+        ),
+        session=session,
+    )
+    save_flow(flow_id, cv_id, flow.model_dump(mode="json"))
+
+    return {
+        "flow_id": flow_id,
+        "question": public(next_question(session)),
+    }
+
+
+@app.post("/roadmaps/{cv_id}/reassess/{flow_id}/apply")
+def apply_reassessment(cv_id: int, flow_id: str):
+    """Build a new roadmap version from a reassessment flow."""
+
+    flow = get_flow(flow_id)
+
+    if flow.cv_id != cv_id:
+        raise HTTPException(status_code=404, detail="Unknown flow_id.")
+
+    if not flow.session.results:
+        raise HTTPException(
+            status_code=409,
+            detail="Answer at least one question before applying the reassessment.",
+        )
+
+    current_roadmap = get_latest_roadmap(cv_id)
+
+    if current_roadmap is None:
+        raise HTTPException(
+            status_code=404,
+            detail="No roadmap found for this CV.",
+        )
+
+    with http_errors():
+        new_roadmap = replan(
+            current_roadmap,
+            reassessment_from_session(flow.session),
+        )
+
+    with Session(get_engine()) as session:
+        save_roadmap(new_roadmap, session)
+
+        add_memory_event(
+            MemoryEvent(
+                cv_id=cv_id,
+                event_type="roadmap_updated",
+                details={
+                    "version": new_roadmap.version,
+                    "reassessment_flow": flow_id,
+                },
+            ),
+            session,
+        )
+
+        session.commit()
+
+    return new_roadmap
 
 
 class RAGRequest(BaseModel):
