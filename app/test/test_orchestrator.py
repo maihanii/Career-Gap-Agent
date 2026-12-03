@@ -6,7 +6,7 @@ from app.main import Flow, app
 from module4.schemas import GapAnalysisResult
 from module5.schemas import AssessmentSession
 from module6.schemas import Phase, Roadmap, RoadmapItem
-from orchestrator.orchestrator import Agent, UserState, decide
+from orchestrator.orchestrator import Agent, Kind, UserState, decide
 
 client = TestClient(app, headers={"X-API-Key": "test-api-key"})
 
@@ -27,13 +27,15 @@ def test_new_profile_goes_to_career_agent():
     decision = decide(UserState(cv_id=7, has_cv=True))
 
     assert decision.agent == Agent.CAREER
+    assert decision.kind == Kind.AGENT
     assert decision.needs_user_input is False
 
 
-def test_running_assessment_goes_to_assessment_agent():
+def test_running_assessment_goes_to_assessment_session():
     decision = decide(UserState(cv_id=7, has_cv=True, flow_id="f1", flow_kind="gap"))
 
     assert decision.agent == Agent.ASSESSMENT
+    assert decision.kind == Kind.SERVICE
     assert decision.endpoint == "/flows/f1/answer"
 
 
@@ -76,15 +78,21 @@ def test_early_roadmap_keeps_learning():
 # --- endpoints ---------------------------------------------------------------
 
 
-def test_agents_endpoint_lists_the_real_modules(monkeypatch):
+def test_agents_endpoint_separates_agents_services_and_storage(monkeypatch):
     monkeypatch.setenv("API_KEY", "test-api-key")
 
     response = client.get("/orchestrator/agents")
 
     assert response.status_code == 200
-    modules = {a["agent"]: a["module"] for a in response.json()}
-    assert modules["gap_agent"] == "module4/gap_agent.py"
-    assert modules["profile_agent"] == "module1/profile_agent.py"
+    body = response.json()
+    agents = {c["name"]: c["module"] for c in body["agent"]}
+    services = {c["name"] for c in body["service"]}
+    storage = {c["name"] for c in body["storage"]}
+
+    assert agents["gap_agent"] == "module4/gap_agent.py"
+    assert "knowledge_agent" in agents
+    assert services == {"assessment_session", "progress_tracker"}
+    assert "memory" in storage
 
 
 def test_next_endpoint_returns_the_decision(monkeypatch):
@@ -110,7 +118,7 @@ def test_run_chains_agents_until_user_input(monkeypatch):
     ]
     career_trace = [{"agent": "career_discovery_agent", "action": "picked"},
                     {"agent": "gap_agent", "action": "gaps"},
-                    {"agent": "assessment_agent", "action": "started"}]
+                    {"agent": "assessment_session", "action": "started"}]
 
     with (
         patch("app.main.collect_state", side_effect=states),
@@ -122,8 +130,8 @@ def test_run_chains_agents_until_user_input(monkeypatch):
     assert response.status_code == 200, response.text
     body = response.json()
     assert [s["agent"] for s in body["trace"]] == ["career_discovery_agent", "gap_agent",
-                                                "assessment_agent", "roadmap_agent"]
-    assert body["decision"]["agent"] == "progress_agent"
+                                                "assessment_session", "roadmap_agent"]
+    assert body["decision"]["agent"] == "progress_tracker"
     build.assert_called_once()
 
 
@@ -155,7 +163,7 @@ def test_rebuilding_roadmap_keeps_progress(monkeypatch):
 
     with (
         patch("app.main.get_flow_data", return_value=flow.model_dump(mode="json")),
-        patch("app.main.retrieve_memory", return_value=None),
+        patch("app.main.get_memory", return_value=None),
         patch("app.main.get_latest_roadmap", return_value=make_roadmap(status="done")),
         patch("app.main.generate_roadmap", return_value=make_roadmap(version=2)),
         patch("app.main.save_roadmap"),

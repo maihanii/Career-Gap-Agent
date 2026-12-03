@@ -14,7 +14,7 @@ def test_rag_pipeline_includes_user_memory(monkeypatch):
 
     monkeypatch.setattr(
         rag_pipeline,
-        "retrieve_memory",
+        "get_memory",
         lambda cv_id: memory,
     )
     monkeypatch.setattr(
@@ -61,7 +61,7 @@ def test_rag_pipeline_includes_roadmap(monkeypatch):
 
     monkeypatch.setattr(
         rag_pipeline,
-        "retrieve_memory",
+        "get_memory",
         lambda cv_id: None,
     )
     monkeypatch.setattr(
@@ -104,7 +104,7 @@ def test_rag_pipeline_returns_sources(monkeypatch):
 
     monkeypatch.setattr(
         rag_pipeline,
-        "retrieve_memory",
+        "get_memory",
         lambda cv_id: None,
     )
     monkeypatch.setattr(

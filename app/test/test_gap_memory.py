@@ -33,7 +33,7 @@ def test_gap_saves_career_and_current_skills(monkeypatch):
             return_value=analysis,
         ),
         patch(
-            "app.main.retrieve_memory",
+            "app.main.get_memory",
             return_value=None,
         ),
         patch("app.main.save_memory") as save_memory,

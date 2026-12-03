@@ -1,4 +1,3 @@
-
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -92,7 +91,7 @@ def test_completed_assessment_is_saved_to_memory(monkeypatch):
             side_effect=[question, None],
         ),
         patch("app.main.submit_answer") as submit,
-        patch("app.main.retrieve_memory", return_value=memory),
+        patch("app.main.get_memory", return_value=memory),
         patch("app.main.save_memory") as save,
         patch("app.main.add_memory_event") as add_event,
     ):
@@ -171,7 +170,7 @@ def test_reassessment_is_saved_to_memory(monkeypatch):
             side_effect=[question, None],
         ),
         patch("app.main.submit_answer") as submit,
-        patch("app.main.retrieve_memory", return_value=memory),
+        patch("app.main.get_memory", return_value=memory),
         patch("app.main.save_memory") as save,
         patch("app.main.add_memory_event") as add_event,
     ):

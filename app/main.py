@@ -24,17 +24,17 @@ from module6.gap_adapter import reassessment_from_session, roadmap_inputs
 from module6.progress import completion_percent, mark_progress, replan
 from module6.roadmap_agent import generate_roadmap
 from module6.schemas import Status, UserConstraints
-from RAG_module7.memory_agent import retrieve_memory
 from RAG_module7.memory_store import (
     add_memory_event,
     get_latest_roadmap,
+    get_memory,
     save_memory,
     save_roadmap,
     update_latest_roadmap,
 )
 from RAG_module7.rag_pipeline import build_rag_context
 from RAG_module7.schemas import MemoryEvent, UserMemory
-from orchestrator.orchestrator import AGENTS, Agent, collect_state, decide
+from orchestrator.orchestrator import COMPONENTS, Agent, Kind, collect_state, decide
 
 
 class Flow(BaseModel):
@@ -139,7 +139,7 @@ def start_flow(cv_id: int, analysis: GapAnalysisResult) -> dict:
             cv_id=cv_id,
         )
 
-    memory = retrieve_memory(cv_id) or UserMemory(cv_id=cv_id)
+    memory = get_memory(cv_id) or UserMemory(cv_id=cv_id)
 
     if analysis.job_title:
         memory.target_career = analysis.job_title
@@ -279,7 +279,7 @@ def answer(flow_id: str, request: AnswerRequest):
         report = build_report(updated, flow.session)
         body["report"] = report
 
-        memory = retrieve_memory(flow.cv_id) or UserMemory(
+        memory = get_memory(flow.cv_id) or UserMemory(
             cv_id=flow.cv_id,
             target_career=flow.analysis.job_title,
         )
@@ -353,7 +353,7 @@ def roadmap(flow_id: str, request: RoadmapRequest):
     previous = get_latest_roadmap(flow.cv_id)
     report = None
 
-    memory = retrieve_memory(flow.cv_id)
+    memory = get_memory(flow.cv_id)
     target_career = (
         flow.analysis.job_title
         or (memory.target_career if memory else None)
@@ -591,9 +591,12 @@ async def ask_rag(request: RAGRequest):
 
 @app.get("/orchestrator/agents")
 def orchestrator_agents():
-    """The agents the orchestrator coordinates (module, entry point, responsibility)."""
+    """The system's agents, services and storage (module, entry point, responsibility)."""
 
-    return AGENTS
+    return {
+        kind.value: [c for c in COMPONENTS if c.kind == kind]
+        for kind in Kind
+    }
 
 
 @app.get("/orchestrator/{cv_id}/next")
@@ -612,7 +615,7 @@ def orchestrator_next(cv_id: int):
 
 class OrchestratorRunRequest(BaseModel):
     # Optional: analyze this career, or this job description, instead of
-    # letting the career discovery agent pick the best supported career.
+    # letting career_discovery_agent pick the best supported career.
     career_id: str | None = None
     job_description: str | None = Field(default=None, min_length=20, max_length=20_000)
     hours_per_week: float = Field(default=8.0, gt=0, le=80)
@@ -623,7 +626,7 @@ def step(agent: Agent, action: str) -> dict:
 
 
 def run_career_and_gap_agents(cv_id: int, request: OrchestratorRunRequest) -> list[dict]:
-    """career_discovery_agent -> gap_agent (job + hidden gaps) -> assessment_agent."""
+    """career_discovery_agent -> gap_agent (+ knowledge_agent) -> assessment_session."""
 
     trace = []
 
@@ -668,7 +671,7 @@ def run_career_and_gap_agents(cv_id: int, request: OrchestratorRunRequest) -> li
     trace.append(step(
         Agent.GAP,
         f"run_gap_analysis() on {source}: {len(analysis.skill_gaps)} skill gaps, "
-        f"{len(analysis.root_cause_hypotheses)} suspected root causes from the knowledge agent, "
+        f"{len(analysis.root_cause_hypotheses)} suspected root causes from knowledge_agent, "
         f"{len(analysis.skills_to_verify)} skills to verify",
     ))
     trace.append(step(
@@ -681,10 +684,10 @@ def run_career_and_gap_agents(cv_id: int, request: OrchestratorRunRequest) -> li
 
 @app.post("/orchestrator/{cv_id}/run")
 def orchestrator_run(cv_id: int, request: OrchestratorRunRequest):
-    """Run agents automatically until one of them needs the user.
+    """Run the automatic steps until the user is needed.
 
     Stops at: CV upload, assessment questions, or learning progress.
-    Returns the trace of the agents that ran and the next decision.
+    Returns the trace of what ran and the next decision.
     """
 
     trace = []

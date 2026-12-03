@@ -72,27 +72,32 @@ pytest -q
 
 Career data is based on ESCO (European Skills, Competences, Qualifications and Occupations) by the European Commission. Please credit ESCO as the data source.
 
-## Agent orchestrator
+## Orchestrator
 
-`orchestrator/orchestrator.py` coordinates the project's agents. Each agent is an existing module:
+`orchestrator/orchestrator.py` decides which part of the system runs next for a user.
 
-| Agent | Module | Entry point | Responsibility |
-|---|---|---|---|
-| profile_agent | `module1/profile_agent.py` | `build_profile()` | CV -> validated, normalized profile |
-| career_discovery_agent | `module2/career_discovery_agent.py` | `discover_careers()` | Rank and explain matching careers |
-| gap_agent | `module4/gap_agent.py` | `run_gap_analysis()` | Job analysis + hidden knowledge gaps (uses `module3/knowledge_agent.py` through `module4/root_cause.py`) |
-| assessment_agent | `module5/assessment_session.py` | `start_session()`, `submit_answer()` | Adaptive questions that validate or reject suspected gaps |
-| roadmap_agent | `module6/roadmap_agent.py` | `generate_roadmap()` | Prerequisite-ordered personalized roadmap |
-| progress_agent | `module6/progress.py` | `mark_progress()`, `replan()` | Progress, reassessment, replanning |
-| memory_agent | `RAG_module7/memory_agent.py` | `retrieve_memory()` | User target, skills, gaps and assessments |
+**Agents** (analyze or decide)
 
-The orchestrator reads the user's state (CV, memory, latest assessment, latest roadmap)
-and decides which agent runs next, with an explicit reason (`decide()`, rule-based and unit-tested).
-The RAG assistant (`POST /rag/ask`) is available at every step.
+| Agent | Module | Entry point |
+|---|---|---|
+| profile_agent | `module1/profile_agent.py` | `build_profile()` |
+| career_discovery_agent | `module2/career_discovery_agent.py` | `discover_careers()` |
+| gap_agent | `module4/gap_agent.py` | `run_gap_analysis()` - job analysis + hidden gaps |
+| knowledge_agent | `module3/knowledge_agent.py` | `get_root_cause_candidates()` - used by gap_agent |
+| roadmap_agent | `module6/roadmap_agent.py` | `generate_roadmap()` |
+| rag_assistant | `RAG_module7/rag_pipeline.py` | `build_rag_context()` - `POST /rag/ask`, any step |
 
-- `GET /orchestrator/agents` - the agents and their modules.
-- `GET /orchestrator/{cv_id}/next` - the next agent, the reason and the endpoint to call.
-- `POST /orchestrator/{cv_id}/run` - runs the automatic agents in order
+**Services** (run a process with the user): `module5/assessment_session.py` (adaptive assessment),
+`module6/progress.py` (progress, reassessment, replanning).
+
+**Storage** (state the orchestrator reads): memory (`RAG_module7/memory_store.py`),
+assessment flows (`module5/assessment_store.py`), CV profiles (`module1/database.py`).
+
+The routing rules are in `decide()` (rule-based and unit-tested).
+
+- `GET /orchestrator/agents` - agents, services and storage with their modules.
+- `GET /orchestrator/{cv_id}/next` - the next step, the reason and the endpoint to call.
+- `POST /orchestrator/{cv_id}/run` - runs the automatic steps
   (career discovery -> gap -> assessment start, roadmap, apply reassessment)
   and stops when the user is needed (CV upload, answering questions, learning).
   Optional body: `{"career_id": "...", "job_description": "...", "hours_per_week": 8}`.

@@ -1,73 +1,97 @@
-"""Agent orchestrator: decides which agent of the project runs next for a user.
+"""Orchestrator: decides which part of the system runs next for a user.
 
-The agents are the existing modules (real files and functions):
+The system has three kinds of components (real files and functions):
 
+Agents - analyze or decide:
     profile_agent           module1/profile_agent.py          build_profile()
     career_discovery_agent  module2/career_discovery_agent.py discover_careers()
     gap_agent               module4/gap_agent.py              run_gap_analysis()
-        job analysis + hidden knowledge gaps in one agent; it asks
-        module3/knowledge_agent.py (get_root_cause_candidates) for the
-        suspected prerequisites through module4/root_cause.py
-    assessment_agent        module5/assessment_session.py     start_session(), submit_answer()
+                            job analysis + hidden knowledge gaps in one agent
+    knowledge_agent         module3/knowledge_agent.py        get_root_cause_candidates()
+                            called by gap_agent (through module4/root_cause.py)
     roadmap_agent           module6/roadmap_agent.py          generate_roadmap()
-    progress_agent          module6/progress.py               mark_progress(), replan()
-    memory_agent            RAG_module7/memory_agent.py       retrieve_memory()
-        (+ RAG_module7/rag_pipeline.py: the RAG assistant, available at any step)
+    rag_assistant           RAG_module7/rag_pipeline.py       build_rag_context()
+                            answers questions at any step (POST /rag/ask)
 
-The orchestrator reads the user's state (CV, memory, latest assessment flow,
-latest roadmap) and picks the next agent with explicit rules. `decide()` is a
-pure function, so every routing rule is unit-tested.
+Services - run a process with the user:
+    assessment_session      module5/assessment_session.py     start_session(), submit_answer()
+    progress_tracker        module6/progress.py               mark_progress(), replan()
+
+Storage - the state the orchestrator reads:
+    memory                  RAG_module7/memory_store.py
+    assessment flows        module5/assessment_store.py
+    CV profiles             module1/database.py
+
+`decide()` reads the user's state and picks the next step with explicit
+rules. It is a pure function, so every routing rule is unit-tested.
 """
 
 from enum import Enum
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 REASSESS_AT_PERCENT = 50.0
 
 
+class Kind(str, Enum):
+    AGENT = "agent"
+    SERVICE = "service"
+    STORAGE = "storage"
+
+
 class Agent(str, Enum):
+    """The steps the orchestrator can route to."""
+
     PROFILE = "profile_agent"
     CAREER = "career_discovery_agent"
     GAP = "gap_agent"
-    ASSESSMENT = "assessment_agent"
     ROADMAP = "roadmap_agent"
-    PROGRESS = "progress_agent"
-    MEMORY = "memory_agent"
+    ASSESSMENT = "assessment_session"
+    PROGRESS = "progress_tracker"
 
 
-class AgentInfo(BaseModel):
-    agent: Agent
+SERVICES = {Agent.ASSESSMENT, Agent.PROGRESS}
+
+
+class Component(BaseModel):
+    name: str
+    kind: Kind
     module: str
     entry_point: str
     responsibility: str
 
 
-AGENTS = [
-    AgentInfo(agent=Agent.PROFILE, module="module1/profile_agent.py",
-              entry_point="build_profile()",
+COMPONENTS = [
+    Component(name="profile_agent", kind=Kind.AGENT,
+              module="module1/profile_agent.py", entry_point="build_profile()",
               responsibility="Parse the CV into a validated, normalized profile."),
-    AgentInfo(agent=Agent.CAREER, module="module2/career_discovery_agent.py",
-              entry_point="discover_careers()",
+    Component(name="career_discovery_agent", kind=Kind.AGENT,
+              module="module2/career_discovery_agent.py", entry_point="discover_careers()",
               responsibility="Rank careers that match the profile and explain why."),
-    AgentInfo(agent=Agent.GAP, module="module4/gap_agent.py",
-              entry_point="run_gap_analysis()",
-              responsibility=(
-                  "Analyze the job or career, find skill gaps, and ask the knowledge "
-                  "agent (module3/knowledge_agent.py) for suspected hidden gaps."
-              )),
-    AgentInfo(agent=Agent.ASSESSMENT, module="module5/assessment_session.py",
-              entry_point="start_session() / submit_answer()",
-              responsibility="Ask adaptive questions and validate or reject suspected gaps."),
-    AgentInfo(agent=Agent.ROADMAP, module="module6/roadmap_agent.py",
-              entry_point="generate_roadmap()",
+    Component(name="gap_agent", kind=Kind.AGENT,
+              module="module4/gap_agent.py", entry_point="run_gap_analysis()",
+              responsibility="Analyze the job or career, find skill gaps and hidden gaps."),
+    Component(name="knowledge_agent", kind=Kind.AGENT,
+              module="module3/knowledge_agent.py", entry_point="get_root_cause_candidates()",
+              responsibility="Find suspected prerequisite gaps in the knowledge graph (used by gap_agent)."),
+    Component(name="roadmap_agent", kind=Kind.AGENT,
+              module="module6/roadmap_agent.py", entry_point="generate_roadmap()",
               responsibility="Turn validated gaps into a prerequisite-ordered roadmap."),
-    AgentInfo(agent=Agent.PROGRESS, module="module6/progress.py",
-              entry_point="mark_progress() / replan()",
+    Component(name="rag_assistant", kind=Kind.AGENT,
+              module="RAG_module7/rag_pipeline.py", entry_point="build_rag_context()",
+              responsibility="Answer the user's questions from retrieved knowledge and memory."),
+    Component(name="assessment_session", kind=Kind.SERVICE,
+              module="module5/assessment_session.py", entry_point="start_session(), submit_answer()",
+              responsibility="Ask adaptive questions and validate or reject suspected gaps."),
+    Component(name="progress_tracker", kind=Kind.SERVICE,
+              module="module6/progress.py", entry_point="mark_progress(), replan()",
               responsibility="Track learning progress, reassess and replan."),
-    AgentInfo(agent=Agent.MEMORY, module="RAG_module7/memory_agent.py",
-              entry_point="retrieve_memory()",
-              responsibility="Remember the user's target, skills, gaps and assessments."),
+    Component(name="memory", kind=Kind.STORAGE,
+              module="RAG_module7/memory_store.py", entry_point="get_memory()",
+              responsibility="The user's target career, skills, gaps and assessments."),
+    Component(name="assessment_flows", kind=Kind.STORAGE,
+              module="module5/assessment_store.py", entry_point="get_latest_flow()",
+              responsibility="Saved assessment sessions."),
 ]
 
 
@@ -76,7 +100,7 @@ class UserState(BaseModel):
 
     cv_id: int
     has_cv: bool = False
-    target_career: str | None = None  # from the memory agent
+    target_career: str | None = None  # from memory
 
     # Latest assessment flow
     flow_id: str | None = None
@@ -93,6 +117,7 @@ class UserState(BaseModel):
 
 class Decision(BaseModel):
     agent: Agent
+    kind: Kind = Kind.AGENT
     action: str
     reason: str
     method: str
@@ -100,9 +125,14 @@ class Decision(BaseModel):
     needs_user_input: bool
     flow_id: str | None = None
 
+    @model_validator(mode="after")
+    def set_kind(self):
+        self.kind = Kind.SERVICE if self.agent in SERVICES else Kind.AGENT
+        return self
+
 
 def decide(state: UserState) -> Decision:
-    """Pick the next agent for this user. Rules are checked in order."""
+    """Pick the next step for this user. Rules are checked in order."""
 
     cv_id = state.cv_id
 
@@ -207,22 +237,21 @@ def decide(state: UserState) -> Decision:
 
 
 def collect_state(cv_id: int) -> UserState:
-    """Read the user's current state from the database and the memory agent."""
+    """Read the user's current state from storage (CV, memory, flows, roadmap)."""
 
     from module1.database import get_cv
     from module5.assessment_store import get_latest_flow
     from module5.schemas import AssessmentSession
     from module6.gap_adapter import reassessment_from_session
     from module6.progress import completion_percent, next_up
-    from RAG_module7.memory_agent import retrieve_memory
-    from RAG_module7.memory_store import get_latest_roadmap
+    from RAG_module7.memory_store import get_latest_roadmap, get_memory
 
     state = UserState(cv_id=cv_id, has_cv=get_cv(cv_id) is not None)
 
     if not state.has_cv:
         return state
 
-    memory = retrieve_memory(cv_id)
+    memory = get_memory(cv_id)
 
     if memory is not None:
         state.target_career = memory.target_career

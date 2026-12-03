@@ -3,14 +3,13 @@ import secrets
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from module1.llm_setup import get_llm
-from RAG_module7.memory_agent import retrieve_memory
-from RAG_module7.memory_store import get_latest_roadmap
+from RAG_module7.memory_store import get_latest_roadmap, get_memory
 from RAG_module7.retriever import retrieve_documents
 from RAG_module7.schemas import RAGResponse
 
 
 def build_rag_context(cv_id: int, question: str) -> RAGResponse:
-    memory = retrieve_memory(cv_id)
+    memory = get_memory(cv_id)
     roadmap = get_latest_roadmap(cv_id)
 
     target_career = (
