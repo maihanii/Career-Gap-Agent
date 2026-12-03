@@ -46,7 +46,7 @@ def _retrieve_learning_resources(query: str):
         "is", "are", "the", "a", "an", "and",
         "or", "of", "to", "in", "for", "with",
         "do", "does", "i", "we", "you", "it",
-        "between", "should", "can", "does"
+        "between", "should", "can"
     }
 
     def normalize_words(text):
@@ -160,7 +160,7 @@ def _retrieve_career_knowledge(
 
     candidate_indices = []
 
-    for career_index, career in career_data.items():
+    for career in career_data.values():
         title = " ".join(_tokenize_ordered(career["career_title"]))
 
         # No matching ESCO title: search every career instead of returning nothing.

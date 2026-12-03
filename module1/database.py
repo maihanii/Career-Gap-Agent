@@ -52,8 +52,9 @@ class CV(Base):
 
 
 def initialize_database():
-    from RAG_module7 import memory_store
-    from module5 import assessment_store
+    # Imported only so their tables are registered on Base before create_all.
+    from RAG_module7 import memory_store  # noqa: F401
+    from module5 import assessment_store  # noqa: F401
 
     Base.metadata.create_all(get_engine())
 

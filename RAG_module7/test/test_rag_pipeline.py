@@ -1,5 +1,5 @@
 from RAG_module7 import rag_pipeline
-from RAG_module7.schemas import UserMemory, RAGResponse
+from RAG_module7.schemas import UserMemory
 
 
 def test_rag_pipeline_includes_user_memory(monkeypatch):

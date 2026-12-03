@@ -77,25 +77,25 @@ def http_errors():
         yield
 
     except FileNotFoundError as error:
-        raise HTTPException(status_code=503, detail=str(error))
+        raise HTTPException(status_code=503, detail=str(error)) from error
 
     except ValueError as error:
-        raise HTTPException(status_code=422, detail=str(error))
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
     except RuntimeError as error:
-        raise HTTPException(status_code=503, detail=str(error))
+        raise HTTPException(status_code=503, detail=str(error)) from error
 
     except openai.APITimeoutError:
         raise HTTPException(
             status_code=504,
             detail="The LLM did not answer in time. Try again.",
-        )
+        ) from None
 
     except openai.APIError as error:
         raise HTTPException(
             status_code=502,
             detail=f"The LLM request failed: {error.__class__.__name__}.",
-        )
+        ) from error
 
 
 def get_flow(flow_id: str) -> Flow:
@@ -120,10 +120,10 @@ async def careers(cv_id: int, top_n: int = 5):
         )
 
     except ValueError as error:
-        raise HTTPException(status_code=404, detail=str(error))
+        raise HTTPException(status_code=404, detail=str(error)) from error
 
     except FileNotFoundError as error:
-        raise HTTPException(status_code=503, detail=str(error))
+        raise HTTPException(status_code=503, detail=str(error)) from error
 
 
 def start_flow(cv_id: int, analysis: GapAnalysisResult) -> dict:

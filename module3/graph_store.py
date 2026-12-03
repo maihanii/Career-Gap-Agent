@@ -6,7 +6,7 @@ from pathlib import Path
 
 import networkx as nx
 
-from module3.schemas import Concept, KnowledgeGraphData, Prerequisite
+from module3.schemas import Concept, KnowledgeGraphData
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 SEED_PATH = DATA_DIR / "knowledge_graph_seed.json"

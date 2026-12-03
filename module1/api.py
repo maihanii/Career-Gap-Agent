@@ -137,7 +137,7 @@ async def upload_cv(file: UploadFile = File(...)):
         raise HTTPException(
             status_code=422,
             detail=str(error)
-        )
+        ) from error
 
     except Exception:
         logger.exception("Error while processing CV")
@@ -145,7 +145,7 @@ async def upload_cv(file: UploadFile = File(...)):
         raise HTTPException(
             status_code=500,
             detail="An error occurred while processing the CV."
-        )
+        ) from None
 
     finally:
         if temp_file_path and os.path.exists(temp_file_path):
@@ -170,7 +170,7 @@ async def list_cvs(
         raise HTTPException(
             status_code=500,
             detail="Could not retrieve CV profiles."
-        )
+        ) from None
 
 @app.get("/cv/{cv_id}")
 async def get_cv_by_id(cv_id: int):
@@ -196,7 +196,7 @@ async def get_cv_by_id(cv_id: int):
         raise HTTPException(
             status_code=500,
             detail="Could not retrieve the CV profile."
-        )
+        ) from None
 
 
 @app.put("/cv/{cv_id}")
@@ -232,7 +232,7 @@ async def update_cv_profile(cv_id: int, profile_data: CVSchema):
         raise HTTPException(
             status_code=500,
             detail="Could not update the CV profile."
-        )
+        ) from None
 
 
 @app.delete("/cv/{cv_id}")
@@ -262,4 +262,4 @@ async def delete_cv_profile(cv_id: int):
         raise HTTPException(
             status_code=500,
             detail="Could not delete the CV profile."
-        )
+        ) from None

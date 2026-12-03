@@ -1,7 +1,6 @@
 import pytest
 
 from module3.graph_store import (
-    build_graph,
     get_graph,
     load_graph_data,
     validate_graph_data,

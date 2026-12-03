@@ -34,15 +34,13 @@ def test_missing_cv_raises_error():
     with patch(
         "module2.cv_career_recommendation.get_cv",
         return_value=None
-    ):
-        with pytest.raises(ValueError, match="was not found"):
-            get_career_recommendations(cv_id=999)
+    ), pytest.raises(ValueError, match="was not found"):
+        get_career_recommendations(cv_id=999)
 
 
 def test_cv_without_skills_raises_error():
     with patch(
         "module2.cv_career_recommendation.get_cv",
         return_value={"extracted_data": {}}
-    ):
-        with pytest.raises(ValueError, match="No skills"):
-            get_career_recommendations(cv_id=1)
+    ), pytest.raises(ValueError, match="No skills"):
+        get_career_recommendations(cv_id=1)

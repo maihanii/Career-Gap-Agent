@@ -5,7 +5,6 @@ from fastapi.testclient import TestClient
 from app.main import app
 from module4.schemas import GapAnalysisResult, SkillEvidence
 from module5.schemas import AssessmentSession
-from RAG_module7.schemas import UserMemory
 
 
 client = TestClient(
