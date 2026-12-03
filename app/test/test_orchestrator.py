@@ -188,3 +188,15 @@ def test_reassessment_cannot_be_applied_twice(monkeypatch):
 
     assert response.status_code == 409
     assert "already applied" in response.json()["detail"]
+
+
+def test_roadmap_needs_a_finished_assessment(monkeypatch):
+    monkeypatch.setenv("API_KEY", "test-api-key")
+    flow = Flow(cv_id=7, analysis=GapAnalysisResult(cv_id=7),
+                session=AssessmentSession(cv_id=7, queue=["sql"]))
+
+    with patch("app.main.get_flow_data", return_value=flow.model_dump(mode="json")):
+        response = client.post("/flows/abc/roadmap", json={"hours_per_week": 8})
+
+    assert response.status_code == 409
+    assert "Finish" in response.json()["detail"]

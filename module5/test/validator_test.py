@@ -123,3 +123,19 @@ def test_tested_concept_without_hypothesis_is_reported():
 
     assert [gap.concept_id for gap in report.knowledge_gaps] == ["sql"]
     assert report.cleared_concepts == ["python"]
+
+def test_confidence_grows_with_correct_answers():
+    from module5.schemas import knowledge_confidence
+
+    assert knowledge_confidence(0, 0) == 50.0
+    assert knowledge_confidence(2, 0) == 25.0
+    assert knowledge_confidence(3, 3) == 80.0
+    assert knowledge_confidence(4, 1) < knowledge_confidence(4, 3)
+
+
+def test_report_gaps_carry_confidence():
+    session = session_with({"sql": GapStatus.VALIDATED})
+
+    report = build_report([], session)
+
+    assert report.knowledge_gaps[0].confidence == 25.0

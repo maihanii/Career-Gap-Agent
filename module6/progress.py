@@ -2,7 +2,7 @@
 
 - mark items as todo / in_progress / done, and see what to learn next,
 - after a reassessment, build a new roadmap version.
-  Finished work is never planned again.
+  Finished work stays finished, unless the reassessment shows it is still weak.
 """
 
 from collections.abc import Callable
@@ -79,22 +79,30 @@ def mark_progress(
             target_career=roadmap.target_career,
         )
 
-        memory.roadmap_progress[item.key] = {
-            "skill": item.skill,
-            "status": status,
-            "target_level": item.target_level,
-        }
+        # added_to_skills: True only if the roadmap (not the CV) added this skill
+        # to current_skills, so undoing it never removes a skill the CV shows.
+        added = memory.roadmap_progress.get(item.key, {}).get("added_to_skills", False)
+        known = {skill.casefold() for skill in memory.current_skills}
 
         if status == "done":
-            if item.skill not in memory.current_skills:
+            if item.skill.casefold() not in known:
                 memory.current_skills.append(item.skill)
-        else:
-            # No longer done: it is not a current skill any more.
+                added = True
+
+        elif added:
             memory.current_skills = [
                 current
                 for current in memory.current_skills
                 if current.casefold() != item.skill.casefold()
             ]
+            added = False
+
+        memory.roadmap_progress[item.key] = {
+            "skill": item.skill,
+            "status": status,
+            "target_level": item.target_level,
+            "added_to_skills": added,
+        }
 
         memory.updated_at = datetime.now(timezone.utc)
 
@@ -214,7 +222,17 @@ def replan(
         key = gap_key(graph, new_gap)
 
         if key in finished_keys:
-            continue
+            # Marked done, but the reassessment shows it is still weak:
+            # plan it again instead of trusting the "done" mark.
+            reopened = {
+                item.skill.casefold()
+                for item in roadmap.all_items()
+                if item.key == key
+            } | {new_gap.skill.casefold()}
+
+            completed = [
+                skill for skill in completed if skill.casefold() not in reopened
+            ]
 
         current = gaps.get(key)
 

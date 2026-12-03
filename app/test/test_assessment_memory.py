@@ -194,3 +194,56 @@ def test_reassessment_is_saved_to_memory(monkeypatch):
 
     event = add_event.call_args.args[0]
     assert event.event_type == "reassessment_completed"
+
+def test_reassessment_shows_confidence_before_and_after(monkeypatch):
+    monkeypatch.setenv("API_KEY", "test-api-key")
+
+    question = Question(
+        question_id="q3",
+        concept_id="statistics",
+        text="What is the mean?",
+        options=["Average", "Median"],
+        correct_index=0,
+    )
+    session = AssessmentSession(
+        cv_id=99995,
+        queue=["statistics"],
+        results={
+            "statistics": ConceptResult(
+                concept_id="statistics",
+                concept_name="Statistics",
+                asked=3,
+                correct=3,
+                status=GapStatus.REJECTED,
+            )
+        },
+        finished=True,
+    )
+    flow = Flow(cv_id=99995, analysis=GapAnalysisResult(cv_id=99995), session=session)
+    memory = UserMemory(
+        cv_id=99995,
+        assessment_summary={"knowledge_confidence": {"Statistics": 25.0}},
+    )
+
+    with (
+        patch("app.main.get_flow_data", return_value=flow.model_dump(mode="json")),
+        patch("app.main.save_flow"),
+        patch("app.main.next_question", side_effect=[question, None]),
+        patch("app.main.submit_answer") as submit,
+        patch("app.main.get_memory", return_value=memory),
+        patch("app.main.save_memory") as save,
+        patch("app.main.add_memory_event"),
+    ):
+        submit.return_value = Answer(
+            question_id="q3", concept_id="statistics", chosen_index=0, is_correct=True
+        )
+        response = client.post(
+            "/flows/x/answer", json={"question_id": "q3", "chosen_index": 0}
+        )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["confidence"] == {"Statistics": 80.0}
+    assert body["confidence_changes"] == {"Statistics": {"before": 25.0, "after": 80.0}}
+    summary = save.call_args.args[0].assessment_summary
+    assert summary["knowledge_confidence"]["Statistics"] == 80.0

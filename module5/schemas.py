@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, computed_field, model_validator
 
 from module4.schemas import GapStatus
 
@@ -40,6 +40,16 @@ class Answer(BaseModel):
     is_correct: bool = False
 
 
+def knowledge_confidence(asked: int, correct: int) -> float:
+    """How confident we are that the user knows a concept, in percent.
+
+    Smoothed so a few answers do not give 0% or 100%:
+    no answers = 50%, 0/2 = 25%, 1/1 = 66.7%, 3/3 = 80%, 5/5 = 85.7%.
+    """
+
+    return round(100 * (correct + 1) / (asked + 2), 1)
+
+
 class ConceptResult(BaseModel):
     """Running score for one concept during the assessment."""
 
@@ -49,10 +59,15 @@ class ConceptResult(BaseModel):
     correct: int = 0
     status: GapStatus = GapStatus.SUSPECTED
 
+    @computed_field
+    @property
+    def confidence(self) -> float:
+        return knowledge_confidence(self.asked, self.correct)
+
 
 class AssessmentSession(BaseModel):
     cv_id: int | None = None
-    queue: list[str] = Field(default_factory=list)  
+    queue: list[str] = Field(default_factory=list)
     answers: list[Answer] = Field(default_factory=list)
     results: dict[str, ConceptResult] = Field(default_factory=dict)
     finished: bool = False
@@ -63,9 +78,14 @@ class KnowledgeGap(BaseModel):
 
     concept_id: str
     concept_name: str
-    explains: list[str] = Field(default_factory=list)  
+    explains: list[str] = Field(default_factory=list)
     asked: int = 0
     correct: int = 0
+
+    @computed_field
+    @property
+    def confidence(self) -> float:
+        return knowledge_confidence(self.asked, self.correct)
 
 
 class AssessmentReport(BaseModel):

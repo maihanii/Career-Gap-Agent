@@ -310,8 +310,25 @@ def answer(flow_id: str, request: AnswerRequest):
             else "assessment_completed"
         )
 
+        # Knowledge confidence per concept, and how it changed since the last assessment.
+        confidence = {
+            result.concept_name: result.confidence
+            for result in flow.session.results.values()
+            if result.asked
+        }
+        previous = (memory.assessment_summary or {}).get("knowledge_confidence", {})
+        changes = {
+            name: {"before": previous[name], "after": value}
+            for name, value in confidence.items()
+            if name in previous
+        }
+        body["confidence"] = confidence
+        body["confidence_changes"] = changes
+
         memory.assessment_summary = {
             "questions_asked": report.questions_asked,
+            "knowledge_confidence": {**previous, **confidence},
+            "confidence_changes": changes,
             "knowledge_gaps": [
                 gap.model_dump(mode="json")
                 for gap in report.knowledge_gaps
@@ -368,6 +385,12 @@ def roadmap(flow_id: str, request: RoadmapRequest):
                 "This is a reassessment flow. Use "
                 "POST /roadmaps/{cv_id}/reassess/{flow_id}/apply instead."
             ),
+        )
+
+    if not flow.session.finished:
+        raise HTTPException(
+            status_code=409,
+            detail="Finish the assessment questions before building the roadmap.",
         )
 
     previous = get_latest_roadmap(flow.cv_id)

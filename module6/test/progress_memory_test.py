@@ -14,15 +14,33 @@ def make_roadmap():
                    completed_skills=["SQL"])
 
 
-def test_undoing_a_skill_removes_it_from_memory():
-    memory = UserMemory(cv_id=7, current_skills=["Python", "SQL"])
-
+def run(memory, status):
     with (
         patch("module6.progress.get_memory", return_value=memory),
         patch("module6.progress.save_memory") as save_memory,
         patch("module6.progress.add_memory_event") as add_event,
     ):
-        assert mark_progress(make_roadmap(), "SQL", "todo", session=object())
+        assert mark_progress(make_roadmap(), "SQL", status, session=object())
 
-    assert save_memory.call_args.args[0].current_skills == ["Python"]
-    assert add_event.call_args.args[0].event_type == "skill_reset"
+    return save_memory.call_args.args[0], add_event.call_args.args[0]
+
+
+def test_skill_learned_in_the_roadmap_is_added_then_removed_on_undo():
+    memory = UserMemory(cv_id=7, current_skills=["Python"])
+
+    saved, _ = run(memory, "done")
+    assert saved.current_skills == ["Python", "SQL"]
+    assert saved.roadmap_progress["sql"]["added_to_skills"] is True
+
+    saved, event = run(saved, "todo")
+    assert saved.current_skills == ["Python"]
+    assert event.event_type == "skill_reset"
+
+
+def test_undo_never_removes_a_skill_that_came_from_the_cv():
+    memory = UserMemory(cv_id=7, current_skills=["Python", "SQL"])  # SQL is in the CV
+
+    saved, _ = run(memory, "done")
+    saved, _ = run(saved, "todo")
+
+    assert saved.current_skills == ["Python", "SQL"]

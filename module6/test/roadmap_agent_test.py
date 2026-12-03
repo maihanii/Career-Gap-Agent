@@ -251,6 +251,23 @@ def test_replan_keeps_done_items_out_and_adds_new_gaps():
     assert "descriptive_statistics" not in keys and "tableau" in keys
 
 
+def test_replan_reopens_a_done_skill_that_the_reassessment_found_weak():
+    plan = make_plan()
+    mark_progress(plan, "Descriptive Statistics", "done")
+
+    still_weak = ValidatedGap(
+        skill="Descriptive Statistics",
+        concept_id="descriptive_statistics",
+        target_level="intermediate",
+        gap_type="weak",
+    )
+    new = replan(plan, ReassessmentResult(new_gaps=[still_weak]),
+                 graph=make_graph(), catalog=make_catalog())
+
+    assert "descriptive_statistics" in order_of(new)
+    assert "Descriptive Statistics" not in new.completed_skills
+
+
 def test_replan_only_suggests_resources_in_the_remaining_level_range():
     plan = make_plan()
     result = ReassessmentResult(skill_updates=[SkillUpdate(skill="SQL", new_level="intermediate")])
