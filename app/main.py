@@ -1,37 +1,37 @@
 """One API for the whole flow: CV -> careers -> gap -> assessment -> roadmap."""
 
 import uuid
+from contextlib import contextmanager
+from datetime import datetime, timezone
+
 import openai
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from module1.api import app
+from module1.database import get_engine
 from module4.root_cause import collect_assessment_targets
 from module4.schemas import GapAnalysisResult
 from module5.assessment_session import next_question, start_session, submit_answer
+from module5.assessment_store import get_flow_data, save_flow
 from module5.schemas import AssessmentSession, Question
 from module5.validator import apply_results, build_report
 from module6.gap_adapter import roadmap_inputs
+from module6.progress import completion_percent, mark_progress
 from module6.roadmap_agent import generate_roadmap
-from module6.schemas import UserConstraints, Status
-from module6.progress import mark_progress, completion_percent
-from RAG_module7.memory_store import (
-    save_roadmap,
-    get_latest_roadmap,
-    update_latest_roadmap,
-    save_memory,
-    add_memory_event,
-)
+from module6.schemas import Status, UserConstraints
 from RAG_module7.memory_agent import retrieve_memory
-
-from datetime import datetime, timezone
-
-from RAG_module7.schemas import UserMemory, MemoryEvent
+from RAG_module7.memory_store import (
+    add_memory_event,
+    get_latest_roadmap,
+    save_memory,
+    save_roadmap,
+    update_latest_roadmap,
+)
 from RAG_module7.rag_pipeline import build_rag_context
-from sqlalchemy.orm import Session
-from module1.database import get_engine
-from module5.assessment_store import save_flow, get_flow_data
+from RAG_module7.schemas import MemoryEvent, UserMemory
 
 
 class Flow(BaseModel):
@@ -62,6 +62,35 @@ def public(question: Question | None) -> PublicQuestion | None:
     )
 
 
+@contextmanager
+def http_errors():
+    """Turn known errors into clear HTTP responses (one place for every endpoint)."""
+
+    try:
+        yield
+
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=503, detail=str(error))
+
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
+
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail=str(error))
+
+    except openai.APITimeoutError:
+        raise HTTPException(
+            status_code=504,
+            detail="The LLM did not answer in time. Try again.",
+        )
+
+    except openai.APIError as error:
+        raise HTTPException(
+            status_code=502,
+            detail=f"The LLM request failed: {error.__class__.__name__}.",
+        )
+
+
 def get_flow(flow_id: str) -> Flow:
     data = get_flow_data(flow_id)
 
@@ -90,46 +119,20 @@ async def careers(cv_id: int, top_n: int = 5):
         raise HTTPException(status_code=503, detail=str(error))
 
 
-class GapRequest(BaseModel):
-    cv_id: int
-    job_description: str = Field(min_length=20, max_length=20_000)
-    feedback: list[str] = Field(default_factory=list)
+def start_flow(cv_id: int, analysis: GapAnalysisResult) -> dict:
+    """Start the assessment, then save memory and the flow.
 
+    The session is created FIRST, so if the question bank is missing
+    nothing is written to the database.
+    """
 
-@app.post("/gap")
-async def gap(request: GapRequest):
-    from module4.gap_agent import analyze_job_gap
-
-    try:
-        analysis = await run_in_threadpool(
-            analyze_job_gap,
-            request.cv_id,
-            request.job_description,
-            request.feedback,
+    with http_errors():
+        session = start_session(
+            collect_assessment_targets(analysis),
+            cv_id=cv_id,
         )
 
-    except ValueError as error:
-        raise HTTPException(status_code=422, detail=str(error))
-
-    except RuntimeError as error:
-        raise HTTPException(status_code=503, detail=str(error))
-
-    except openai.APITimeoutError:
-        raise HTTPException(
-            status_code=504,
-            detail="The LLM did not answer in time. Try again.",
-        )
-
-    except openai.APIError as error:
-        raise HTTPException(
-            status_code=502,
-            detail=f"The LLM request failed: {error.__class__.__name__}.",
-        )
-
-   
-    memory = retrieve_memory(request.cv_id) or UserMemory(
-        cv_id=request.cv_id
-    )
+    memory = retrieve_memory(cv_id) or UserMemory(cv_id=cv_id)
 
     if analysis.job_title:
         memory.target_career = analysis.job_title
@@ -137,14 +140,12 @@ async def gap(request: GapRequest):
     memory.current_skills = [
         item.skill for item in analysis.skill_evidence
     ]
-
     memory.updated_at = datetime.now(timezone.utc)
-
     save_memory(memory)
 
     add_memory_event(
         MemoryEvent(
-            cv_id=request.cv_id,
+            cv_id=cv_id,
             event_type="career_selected",
             details={
                 "target_career": analysis.job_title,
@@ -153,25 +154,9 @@ async def gap(request: GapRequest):
         )
     )
 
-    session = start_session(
-        collect_assessment_targets(analysis),
-        cv_id=request.cv_id,
-    )
-
-
     flow_id = uuid.uuid4().hex
-
-    flow = Flow(
-    cv_id=request.cv_id,
-    analysis=analysis,
-    session=session,
-    )
-
-    save_flow(
-        flow_id,
-        request.cv_id,
-        flow.model_dump(mode="json"),
-    )
+    flow = Flow(cv_id=cv_id, analysis=analysis, session=session)
+    save_flow(flow_id, cv_id, flow.model_dump(mode="json"))
 
     return {
         "flow_id": flow_id,
@@ -180,13 +165,33 @@ async def gap(request: GapRequest):
     }
 
 
+class GapRequest(BaseModel):
+    cv_id: int
+    job_description: str = Field(min_length=20, max_length=20_000)
+    feedback: list[str] = Field(default_factory=list)
+
+
+@app.post("/gap")
+def gap(request: GapRequest):
+    from module4.gap_agent import analyze_job_gap
+
+    with http_errors():
+        analysis = analyze_job_gap(
+            request.cv_id,
+            request.job_description,
+            request.feedback,
+        )
+
+    return start_flow(request.cv_id, analysis)
+
+
 class AnswerRequest(BaseModel):
     question_id: str
     chosen_index: int | None = None
 
 
 @app.post("/flows/{flow_id}/answer")
-async def answer(flow_id: str, request: AnswerRequest):
+def answer(flow_id: str, request: AnswerRequest):
     flow = get_flow(flow_id)
     question = next_question(flow.session)
 
@@ -224,7 +229,6 @@ async def answer(flow_id: str, request: AnswerRequest):
         "question": public(upcoming),
     }
 
-    
     if upcoming is None:
         updated = apply_results(
             flow.analysis.root_cause_hypotheses,
@@ -266,14 +270,17 @@ async def answer(flow_id: str, request: AnswerRequest):
         memory.updated_at = datetime.now(timezone.utc)
         save_memory(memory)
 
-        add_memory_event(MemoryEvent(
-            cv_id=flow.cv_id,
-            event_type=event_type,
-            details={
-                "questions_asked": report.questions_asked,
-                "knowledge_gaps": memory.knowledge_gaps,
-            },
-        ))
+        add_memory_event(
+            MemoryEvent(
+                cv_id=flow.cv_id,
+                event_type=event_type,
+                details={
+                    "questions_asked": report.questions_asked,
+                    "knowledge_gaps": memory.knowledge_gaps,
+                },
+            )
+        )
+
     return body
 
 
@@ -282,7 +289,7 @@ class RoadmapRequest(BaseModel):
 
 
 @app.post("/flows/{flow_id}/roadmap")
-async def roadmap(flow_id: str, request: RoadmapRequest):
+def roadmap(flow_id: str, request: RoadmapRequest):
     flow = get_flow(flow_id)
     report = None
 
@@ -292,7 +299,6 @@ async def roadmap(flow_id: str, request: RoadmapRequest):
         or (memory.target_career if memory else None)
         or "Target job"
     )
-
 
     if flow.session.answers:
         updated = apply_results(
@@ -308,31 +314,32 @@ async def roadmap(flow_id: str, request: RoadmapRequest):
         flow.session,
     )
 
-    roadmap = generate_roadmap(
-        gaps=gaps,
-        known_skills=known,
-        cv_id=flow.cv_id,
-        target_career=target_career,
-        constraints=UserConstraints(
-            hours_per_week=request.hours_per_week
-        ),
-    )
+    with http_errors():
+        new_roadmap = generate_roadmap(
+            gaps=gaps,
+            known_skills=known,
+            cv_id=flow.cv_id,
+            target_career=target_career,
+            constraints=UserConstraints(
+                hours_per_week=request.hours_per_week
+            ),
+        )
 
     with Session(get_engine()) as session:
-        save_roadmap(roadmap, session)
+        save_roadmap(new_roadmap, session)
 
         add_memory_event(
             MemoryEvent(
                 cv_id=flow.cv_id,
                 event_type="roadmap_created",
-                details={"version": roadmap.version},
+                details={"version": new_roadmap.version},
             ),
             session,
         )
 
         session.commit()
 
-    return roadmap
+    return new_roadmap
 
 
 class ProgressRequest(BaseModel):
@@ -341,7 +348,7 @@ class ProgressRequest(BaseModel):
 
 
 @app.patch("/roadmaps/{cv_id}/progress")
-async def update_progress(cv_id: int, request: ProgressRequest):
+def update_progress(cv_id: int, request: ProgressRequest):
     current_roadmap = get_latest_roadmap(cv_id)
 
     if current_roadmap is None:
@@ -376,6 +383,7 @@ async def update_progress(cv_id: int, request: ProgressRequest):
         "roadmap_version": current_roadmap.version,
     }
 
+
 class RAGRequest(BaseModel):
     cv_id: int
     question: str = Field(min_length=3, max_length=5000)
@@ -383,27 +391,9 @@ class RAGRequest(BaseModel):
 
 @app.post("/rag/ask")
 async def ask_rag(request: RAGRequest):
-    try:
+    with http_errors():
         return await run_in_threadpool(
             build_rag_context,
             request.cv_id,
             request.question,
-        )
-
-    except ValueError as error:
-        raise HTTPException(status_code=422, detail=str(error))
-
-    except RuntimeError as error:
-        raise HTTPException(status_code=503, detail=str(error))
-
-    except openai.APITimeoutError:
-        raise HTTPException(
-            status_code=504,
-            detail="The LLM did not answer in time. Try again.",
-        )
-
-    except openai.APIError as error:
-        raise HTTPException(
-            status_code=502,
-            detail=f"The LLM request failed: {error.__class__.__name__}.",
         )

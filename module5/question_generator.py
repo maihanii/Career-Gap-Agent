@@ -95,6 +95,7 @@ def load_draft() -> list[dict]:
 
 
 def save_draft(questions: list[dict]) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     with DRAFT_PATH.open("w", encoding="utf-8") as file:
         json.dump({"questions": questions}, file, indent=2, ensure_ascii=False)
 

@@ -1,3 +1,4 @@
+import logging
 import re
 import numpy as np
 from functools import lru_cache
@@ -11,6 +12,8 @@ from module2.semantic_matcher import encode_texts
 from module3.graph_store import get_graph
 from module3.concept_resolver import find_concepts_in_text
 from module3.knowledge_agent import get_root_cause_candidates
+
+logger = logging.getLogger(__name__)
 
 def _tokenize(text: str) -> set[str]:
     return set(re.findall(r"\b\w+\b", text.casefold()))
@@ -256,11 +259,16 @@ def retrieve_documents(
 
     resource_results = _retrieve_learning_resources(query)
 
-    career_results = _retrieve_career_knowledge(
-        query,
-        top_k,
-        target_career,
-    )
+    try:
+        career_results = _retrieve_career_knowledge(
+            query,
+            top_k,
+            target_career,
+        )
+    except Exception:
+        # Vector store or embedding model unavailable: answer without it.
+        logger.warning("Career knowledge is unavailable.", exc_info=True)
+        career_results = []
 
     graph_results = _retrieve_graph_knowledge(query)
 
@@ -283,4 +291,3 @@ def retrieve_documents(
         selected.append((0.0, graph_results[0]))
 
     return [document for _, document in selected]
-

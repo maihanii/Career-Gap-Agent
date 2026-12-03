@@ -127,6 +127,7 @@ def test_resolve_unknown_without_semantic():
     assert resolve_concept(graph, "   ").concept_id is None
 
 
+@pytest.mark.integration
 def test_resolve_unknown_with_semantic():
     graph = get_graph()
 
@@ -141,6 +142,7 @@ def test_resolve_unknown_with_semantic():
     assert result.score < 0.80
 
 
+@pytest.mark.integration
 def test_resolve_semantic_match():
     graph = get_graph()
 
@@ -155,6 +157,7 @@ def test_resolve_semantic_match():
     assert result.score >= 0.80
 
 
+@pytest.mark.integration
 def test_semantic_embeddings_are_cached():
     graph = get_graph()
 

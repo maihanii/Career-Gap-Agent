@@ -2,7 +2,7 @@
 
 import os
 from datetime import datetime, timezone
-from sqlalchemy import create_engine, String, DateTime, select
+from sqlalchemy import JSON, create_engine, String, DateTime, select
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, Session
 from dotenv import load_dotenv
@@ -11,6 +11,8 @@ from functools import lru_cache
 
 env_path = Path(__file__).resolve().parent / ".env"
 load_dotenv(dotenv_path=env_path)
+
+JSON_TYPE = JSON().with_variant(JSONB, "postgresql")
 
 @lru_cache(maxsize=1)
 def get_engine():
@@ -38,7 +40,7 @@ class CV(Base):
     )
 
     extracted_data: Mapped[dict] = mapped_column(
-        JSONB,
+        JSON_TYPE,
         nullable=False
     )
 

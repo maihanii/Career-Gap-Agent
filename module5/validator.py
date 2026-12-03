@@ -1,4 +1,3 @@
-
 """Turn assessment results into validated or rejected root-cause hypotheses."""
 
 from module4.schemas import GapStatus, RootCauseHypothesis
@@ -87,6 +86,26 @@ def build_report(
 
             else:
                 untested.add(candidate.concept_name)
+
+    # Concepts that were tested but belong to no hypothesis
+    # (for example a missing job skill like SQL with no prerequisites).
+    reported = {h.concept_id for h in hypotheses} | {
+        c.concept_id for h in hypotheses for c in h.candidates
+    }
+
+    for concept_id, result in session.results.items():
+        if concept_id in reported:
+            continue
+
+        if result.status == GapStatus.VALIDATED:
+            gaps[concept_id] = KnowledgeGap(
+                concept_id=concept_id,
+                concept_name=result.concept_name,
+                asked=result.asked,
+                correct=result.correct,
+            )
+        elif result.status == GapStatus.REJECTED:
+            cleared.add(result.concept_name)
 
     return AssessmentReport(
         cv_id=session.cv_id,

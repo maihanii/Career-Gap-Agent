@@ -1,4 +1,3 @@
-
 [project]
 name = "career-gap-agent"
 version = "0.1.0"
@@ -15,6 +14,9 @@ testpaths = [
     "module6",
     "RAG_module7",
     "app",
-    "tests",
 ]
 python_files = ["test_*.py", "*_test.py"]
+markers = [
+    "integration: slow tests that load the embedding model, ChromaDB or a real LLM",
+]
+addopts = "-m 'not integration'"

@@ -1,5 +1,8 @@
+import pytest
 
 from RAG_module7.retriever import retrieve_documents
+
+pytestmark = pytest.mark.integration
 
 
 def test_retriever_returns_learning_resources():

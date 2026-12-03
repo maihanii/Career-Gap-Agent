@@ -1,4 +1,3 @@
-
 """Load and query the assessment question bank."""
 
 import json
@@ -11,6 +10,9 @@ from pydantic import BaseModel, Field
 
 from module3.graph_store import get_graph
 from module5.schemas import Question
+
+DATA_DIR = Path(__file__).resolve().parent / "data"
+DEFAULT_BANK_PATH = DATA_DIR / "question_bank.json"
 
 
 class QuestionBankData(BaseModel):
@@ -32,21 +34,11 @@ def validate_bank(data: QuestionBankData, graph: nx.DiGraph) -> None:
             )
 
 
-
 def load_bank(
     path: str | Path | None = None,
     graph: nx.DiGraph | None = None,
 ) -> QuestionBankData:
-    if path is not None:
-        file_path = Path(path)
-    else:
-        configured_path = os.getenv("QUESTION_BANK_PATH")
-
-        file_path = (
-            Path(configured_path)
-            if configured_path
-            else Path(__file__).parent / "data" / "question_bank.json"
-        )
+    file_path = Path(path or os.getenv("QUESTION_BANK_PATH") or DEFAULT_BANK_PATH)
 
     if not file_path.is_file():
         raise FileNotFoundError(f"Question bank not found: {file_path}")
@@ -58,7 +50,6 @@ def load_bank(
     validate_bank(data, graph if graph is not None else get_graph())
 
     return data
-
 
 
 @lru_cache(maxsize=1)

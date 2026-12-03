@@ -113,3 +113,13 @@ def test_assessed_missing_skill_updates_hypothesis_status():
 
     assert result.status == GapStatus.VALIDATED
     assert result.candidates[0].status == GapStatus.REJECTED
+
+
+def test_tested_concept_without_hypothesis_is_reported():
+    # SQL was a missing job skill with no prerequisites, so it has no hypothesis.
+    session = session_with({"sql": GapStatus.VALIDATED, "python": GapStatus.REJECTED})
+
+    report = build_report([], session)
+
+    assert [gap.concept_id for gap in report.knowledge_gaps] == ["sql"]
+    assert report.cleared_concepts == ["python"]

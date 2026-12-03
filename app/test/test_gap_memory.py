@@ -47,6 +47,7 @@ def test_gap_saves_career_and_current_skills(monkeypatch):
             return_value=AssessmentSession(cv_id=99992),
         ),
         patch("app.main.next_question", return_value=None),
+        patch("app.main.save_flow") as save_flow,
     ):
         response = client.post(
             "/gap",
@@ -60,6 +61,7 @@ def test_gap_saves_career_and_current_skills(monkeypatch):
         )
 
     assert response.status_code == 200, response.text
+    save_flow.assert_called_once()
 
     saved_memory = save_memory.call_args.args[0]
 

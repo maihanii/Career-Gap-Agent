@@ -78,6 +78,7 @@ def test_duplicate_skills_are_counted_once():
     assert len(gaps) == 1
 
 
+@pytest.mark.integration
 def test_without_feedback_nothing_is_confirmed():
     result = analyze_gaps(job(required_skills=["SQL", "AWS"]), ["Python"])
     assert result.confirmed_reasons == []
@@ -85,6 +86,7 @@ def test_without_feedback_nothing_is_confirmed():
     assert len(result.potential_factors) == 2
 
 
+@pytest.mark.integration
 def test_feedback_confirms_only_the_named_skill():
     result = analyze_gaps(
         job(required_skills=["SQL", "AWS"]),
@@ -111,6 +113,7 @@ def test_experience_gap_rules():
     assert find_experience_gap(job(), 1.0) is None
 
 
+@pytest.mark.integration
 def test_skill_not_in_graph_gets_no_hypothesis():
     result = analyze_gaps(job(required_skills=["Photoshop"]), ["Python"])
     assert result.skill_gaps[0].concept_id is None
@@ -177,6 +180,7 @@ def test_cv_without_skills_is_rejected():
     with pytest.raises(ValueError, match="No skills"):
         run_gap_analysis(job(required_skills=["SQL"]), {"skills": []})
 
+@pytest.mark.integration
 def test_feedback_uses_whole_words():
     result = analyze_gaps(
         job(required_skills=["R"]),

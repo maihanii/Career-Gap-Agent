@@ -30,15 +30,24 @@ An AI-powered career guidance system that analyzes CVs, recommends suitable care
 
 5. Copy `module1/.env.example` to `module1/.env` and configure the required environment variables.
 6. Start PostgreSQL and configure `DATABASE_URL`.
-7. Ensure the career vector database and knowledge graph data are available in their expected project paths.
+7. Build the career vector database (needed by `/careers` and `/rag/ask`, takes a while the first time):
+
+   ```bash
+   python -m module2.build_vector_store
+   ```
+
+8. Put the assessment question bank at `module5/data/question_bank.json`
+   (or set `QUESTION_BANK_PATH` in `module1/.env`). Without it, `/gap` returns 503.
 
 ## Run
 
-Start the API:
+Start the full API (CV upload, careers, gap analysis, assessment, roadmap, RAG):
 
 ```bash
-python -m uvicorn module1.api:app --reload
+python -m uvicorn app.main:app --reload
 ```
+
+Note: `module1.api:app` starts the CV endpoints only.
 
 Run the roadmap demo:
 

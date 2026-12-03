@@ -1,13 +1,18 @@
 import json
 import os
 import sys
+from pathlib import Path
 from module1.database import initialize_database
 from module1.profile_agent import process_cv_file
 
 def process_cv(file_path: str):
     cv = process_cv_file(file_path)
 
-    json_filename = os.path.splitext(os.path.basename(file_path))[0] + ".json"
+    # Saved in outputs/ (ignored by git) so real CVs never get committed.
+    output_dir = Path(__file__).resolve().parents[1] / "outputs"
+    output_dir.mkdir(exist_ok=True)
+
+    json_filename = output_dir / (os.path.splitext(os.path.basename(file_path))[0] + ".json")
     with open(json_filename, "w", encoding="utf-8") as file:
         json.dump(cv["extracted_data"], file, indent=4, ensure_ascii=False)
 
