@@ -59,7 +59,7 @@ def test_finished_reassessment_is_applied():
 def test_half_done_roadmap_asks_for_reassessment():
     decision = decide(UserState(cv_id=7, has_cv=True, flow_id="f1", flow_kind="gap",
                                 flow_finished=True, flow_roadmap_version=1,
-                                roadmap_version=1, completion_percent=60))
+                                roadmap_version=1, roadmap_items=1, completion_percent=60))
 
     assert decision.agent == Agent.PROGRESS
     assert decision.endpoint == "/roadmaps/7/reassess"
@@ -68,11 +68,21 @@ def test_half_done_roadmap_asks_for_reassessment():
 def test_early_roadmap_keeps_learning():
     decision = decide(UserState(cv_id=7, has_cv=True, flow_id="f1", flow_kind="gap",
                                 flow_finished=True, flow_roadmap_version=1,
-                                roadmap_version=1, completion_percent=10, next_item="SQL"))
+                                roadmap_version=1, roadmap_items=1, completion_percent=10, next_item="SQL"))
 
     assert decision.agent == Agent.PROGRESS
     assert decision.action == "Keep learning: SQL"
     assert decision.method == "PATCH"
+
+
+def test_empty_roadmap_means_goal_reached():
+    decision = decide(UserState(cv_id=7, has_cv=True, flow_id="r1", flow_kind="reassessment",
+                                flow_finished=True, flow_roadmap_version=2,
+                                roadmap_version=2, roadmap_items=0, completion_percent=100))
+
+    assert decision.agent == Agent.DONE
+    assert decision.endpoint == "/careers/7"
+    assert decision.needs_user_input is True
 
 
 # --- endpoints ---------------------------------------------------------------
@@ -114,7 +124,7 @@ def test_run_chains_agents_until_user_input(monkeypatch):
                   flow_finished=True),                                    # -> roadmap
         UserState(cv_id=7, has_cv=True, flow_id="f1", flow_kind="gap",
                   flow_finished=True, flow_roadmap_version=1,
-                  roadmap_version=1, completion_percent=0),               # -> stop
+                  roadmap_version=1, roadmap_items=1, completion_percent=0),               # -> stop
     ]
     career_trace = [{"agent": "career_discovery_agent", "action": "picked"},
                     {"agent": "gap_agent", "action": "gaps"},

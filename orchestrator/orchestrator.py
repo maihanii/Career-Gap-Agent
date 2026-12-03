@@ -48,6 +48,7 @@ class Agent(str, Enum):
     ROADMAP = "roadmap_agent"
     ASSESSMENT = "assessment_session"
     PROGRESS = "progress_tracker"
+    DONE = "goal_reached"
 
 
 SERVICES = {Agent.ASSESSMENT, Agent.PROGRESS}
@@ -111,6 +112,7 @@ class UserState(BaseModel):
 
     # Latest roadmap
     roadmap_version: int | None = None
+    roadmap_items: int = 0
     completion_percent: float = 0.0
     next_item: str | None = None
 
@@ -207,7 +209,18 @@ def decide(state: UserState) -> Decision:
 
     percent = state.completion_percent
 
-    # 6. Everything learned, or half learned since the first assessment.
+    # 6. Nothing left to learn: every roadmap skill is confirmed.
+    if state.roadmap_items == 0:
+        return Decision(
+            agent=Agent.DONE,
+            action="Goal reached: pick a new target career",
+            reason="The latest roadmap has nothing left to learn.",
+            method="GET",
+            endpoint=f"/careers/{cv_id}",
+            needs_user_input=True,
+        )
+
+    # 7. Everything learned, or half learned since the first assessment.
     if percent >= 100 or (
         percent >= REASSESS_AT_PERCENT and state.flow_kind != "reassessment"
     ):
@@ -223,7 +236,7 @@ def decide(state: UserState) -> Decision:
             needs_user_input=True,
         )
 
-    # 7. Keep learning.
+    # 8. Keep learning.
     action = f"Keep learning: {state.next_item}" if state.next_item else "Keep learning"
 
     return Decision(
@@ -275,6 +288,7 @@ def collect_state(cv_id: int) -> UserState:
         item = next_up(roadmap)
 
         state.roadmap_version = roadmap.version
+        state.roadmap_items = len(roadmap.all_items())
         state.completion_percent = completion_percent(roadmap)
         state.next_item = item.skill if item else None
 
