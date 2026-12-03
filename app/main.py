@@ -461,6 +461,21 @@ class ProgressRequest(BaseModel):
     status: Status
 
 
+@app.get("/roadmaps/{cv_id}")
+def latest_roadmap(cv_id: int):
+    """The latest roadmap version of this CV (used by the Streamlit front end)."""
+
+    current_roadmap = get_latest_roadmap(cv_id)
+
+    if current_roadmap is None:
+        raise HTTPException(
+            status_code=404,
+            detail="No roadmap found for this CV.",
+        )
+
+    return current_roadmap
+
+
 @app.patch("/roadmaps/{cv_id}/progress")
 def update_progress(cv_id: int, request: ProgressRequest):
     current_roadmap = get_latest_roadmap(cv_id)
