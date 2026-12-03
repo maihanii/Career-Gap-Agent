@@ -30,11 +30,9 @@ An AI-powered career guidance system that analyzes CVs, recommends suitable care
 
 5. Copy `module1/.env.example` to `module1/.env` and configure the required environment variables.
 6. Start PostgreSQL and configure `DATABASE_URL`.
-7. Build the career vector database (needed by `/careers` and `/rag/ask`, takes a while the first time):
-
-   ```bash
-   python -m module2.build_vector_store
-   ```
+7. Get the career vector database folder `module2/chroma_db_rebuilt/` from the team
+   (it is not in git because of its size). `/careers` needs it; `/rag/ask` still works
+   without it, using the knowledge base and the knowledge graph only.
 
 8. Put the assessment question bank at `module5/data/question_bank.json`
    (or set `QUESTION_BANK_PATH` in `module1/.env`). Without it, `/gap` returns 503.
