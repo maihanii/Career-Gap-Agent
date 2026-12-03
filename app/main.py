@@ -3,6 +3,7 @@
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from functools import lru_cache
 
 import openai
 from fastapi import HTTPException
@@ -181,6 +182,38 @@ def gap(request: GapRequest):
             request.job_description,
             request.feedback,
         )
+
+    return start_flow(request.cv_id, analysis)
+
+
+@lru_cache(maxsize=1)
+def careers_by_id() -> dict:
+    """All ESCO careers keyed by career_id (the JSON files are read only once)."""
+
+    from module2.career_loader import load_careers
+
+    return {career.career_id: career for career in load_careers()}
+
+
+class CareerGapRequest(BaseModel):
+    cv_id: int
+    career_id: str = Field(min_length=1)
+
+
+@app.post("/gap/career")
+def gap_from_career(request: CareerGapRequest):
+    """Gap analysis for a career picked from /careers (no job description needed)."""
+
+    from module4.gap_agent import analyze_career_gap
+
+    with http_errors():
+        career = careers_by_id().get(request.career_id)
+
+    if career is None:
+        raise HTTPException(status_code=404, detail="Unknown career_id.")
+
+    with http_errors():
+        analysis = analyze_career_gap(request.cv_id, career)
 
     return start_flow(request.cv_id, analysis)
 
