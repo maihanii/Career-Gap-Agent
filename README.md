@@ -16,7 +16,7 @@ An AI-powered career guidance system that analyzes CVs, recommends suitable care
 
 ## Setup
 
-1. Install Python 3.11 or newer.
+1. Install Python 3.12 or newer (NumPy 2.5 does not support 3.11).
 2. Clone the repository.
 3. Create and activate a virtual environment:
 
