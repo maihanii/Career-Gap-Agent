@@ -361,10 +361,10 @@ with st.sidebar:
     if cvs:
         ids = [cv["id"] for cv in cvs]
         labels = {cv["id"]: f"#{cv['id']} · {cv['filename']}" for cv in cvs}
-        index = ids.index(state.cv_id) if state.cv_id in ids else 0
-        chosen = st.selectbox("Active CV", ids, index=index, format_func=labels.get)
+        index = ids.index(state.cv_id) if state.cv_id in ids else None
+        chosen = st.selectbox("Active CV", ids, index=index, format_func=labels.get, placeholder="Upload a CV or pick a saved one")
 
-        if chosen != state.cv_id:
+        if chosen is not None and chosen != state.cv_id:
             select_cv(chosen)
     else:
         st.info("No CV yet: upload one in the first tab.")

@@ -49,6 +49,13 @@ ACADEMIC_REQUIREMENT_PATTERNS = [
     re.compile(r"\bopen publications\b", re.IGNORECASE),
     re.compile(r"\bgender dimension in research\b", re.IGNORECASE),
     re.compile(r"\bscientific and research activities\b", re.IGNORECASE),
+
+    # The rest of ESCO's standard "researcher" block.
+    re.compile(r"\bmanage research data\b", re.IGNORECASE),
+    re.compile(r"\bfindable,? accessible,? interoperable\b", re.IGNORECASE),
+    re.compile(r"\bdemonstrate disciplinary expertise\b", re.IGNORECASE),
+    re.compile(r"\bpromote the transfer of knowledge\b", re.IGNORECASE),
+    re.compile(r"\bcommunicate with a non-scientific audience\b", re.IGNORECASE),
 ]
 
 

@@ -20,3 +20,6 @@ module1/*.json
 *.pdf
 *.docx
 module5/data/question_bank_draft.json
+
+# Saved label embeddings (rebuilt automatically)
+module3/data/.cache/

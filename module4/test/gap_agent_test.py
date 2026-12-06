@@ -240,12 +240,26 @@ def test_career_adapter_maps_esco_phrases_and_drops_duties():
 
     career = {
         "title": "Data Scientist",
-        "required_skills": ["use databases", "interpret current data"],
+        "required_skills": ["use databases", "interpret current data", "statistics"],
         "required_knowledge": ["Python (computer programming)"],
     }
     result = job_from_career(career)
 
-    assert result.required_skills == ["SQL", "Python"]
+    assert result.required_skills == ["SQL", "Statistics", "Python"]
+
+
+def test_career_outside_hand_written_graph_uses_esco_concepts():
+    from module4.career_adapter import job_from_career
+
+    career = {
+        "title": "Cook",
+        "required_skills": ["comply with food safety and hygiene", "order supplies"],
+        "required_knowledge": ["food storage"],
+    }
+    result = job_from_career(career)
+
+    assert "Order supplies" in result.required_skills
+    assert "Food storage" in result.required_skills
 
 
 def test_career_outside_the_graph_is_rejected():

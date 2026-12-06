@@ -42,6 +42,10 @@ GENERIC_SKILL_PHRASES = {
     "perform multiple tasks at the same time",
     "manage time",
     "solve problems",
+    "speak different languages",
+    "think abstractly",
+    "mentor individuals",
+    "manage personal professional development",
 }
 
 ACTIVITY_TITLE_PATTERN = re.compile(
@@ -837,6 +841,40 @@ def score_keywords(
     )
 
 
+ROLE_NOUN = re.compile(
+    r"\b(scientists?|analysts?|engineers?|developers?|designers?|"
+    r"managers?|specialists?|consultants?|architects?|administrators?)\b"
+)
+
+
+def title_in_summary(title, summary_texts):
+    """True when the CV summary names this career.
+
+    If the summary states a role ('Aspiring Data Scientist'), only that
+    exact title counts. If it states no role, an activity is enough
+    ('data analysis' counts for 'data analyst')."""
+
+    words = [
+        word
+        for word in re.findall(r"[a-z]+", (title or "").lower())
+        if len(word) > 2 and word not in {"and", "the", "for"}
+    ]
+    summary = " ".join(re.findall(r"[a-z]+", " ".join(summary_texts or []).lower()))
+
+    if not words or not summary:
+        return False
+
+    if ROLE_NOUN.search(summary):
+        return bool(
+            re.search(r"\b" + r"\s+".join(words) + r"s?\b", summary)
+        )
+
+    return all(
+        re.search(r"\b" + re.escape(word[:5]), summary)
+        for word in words
+    )
+
+
 def esco_short_name(keyword):
     """'Python (computer programming)' -> 'Python'.
 
@@ -1052,6 +1090,13 @@ def calculate_match(
         "career_direction_keyword",
         "career_direction",
     )
+
+    # The career the person names in their own summary is their goal.
+    if title_in_summary(
+        get_value(career, "title", ""),
+        user_embeddings["texts"].get("career_direction"),
+    ):
+        career_direction_score = 1.0
 
     scores = {
         "skills": skills_score,

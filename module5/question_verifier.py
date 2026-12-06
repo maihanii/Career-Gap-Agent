@@ -5,6 +5,9 @@ Disagreements and ambiguous questions are flagged for manual review.
 
 Run:
     python -m module5.question_verifier
+
+It saves as it goes, stops on 402 (no credits), and Ctrl+C is safe:
+run it again and it continues with the questions not checked yet.
 """
 
 import json
@@ -18,6 +21,8 @@ from module5.question_bank import load_bank
 from module5.schemas import Question
 
 LETTERS = "ABCD"
+MAX_TOKENS = 300
+SAVE_EVERY = 20
 
 
 class SolveResult(BaseModel):
@@ -37,10 +42,18 @@ def get_report_path() -> Path:
 
 
 def get_verifier_llm():
-    from module1.llm_setup import get_llm
+    import module1.llm_setup  # noqa: F401  (loads module1/.env)
+    from langchain_openai import ChatOpenAI
 
-    model = os.getenv("OPENROUTER_VERIFIER_MODEL")
-    return get_llm(model=model) if model else get_llm()
+    return ChatOpenAI(
+        model=os.getenv("OPENROUTER_VERIFIER_MODEL") or os.getenv("OPENROUTER_MODEL"),
+        base_url="https://openrouter.ai/api/v1",
+        api_key=os.getenv("OPENROUTER_API_KEY"),
+        temperature=0,
+        timeout=60,
+        max_retries=2,
+        max_tokens=MAX_TOKENS,
+    )
 
 
 def verify_question(question: Question, llm) -> dict:
@@ -88,10 +101,15 @@ def load_report(path: Path) -> list[dict]:
 
 
 def save_report(report: list[dict], path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    """Write to a temp file first, so a stop never leaves a half-written report."""
 
-    with path.open("w", encoding="utf-8") as file:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = path.with_suffix(".tmp")
+
+    with temp_path.open("w", encoding="utf-8") as file:
         json.dump(report, file, indent=2, ensure_ascii=False)
+
+    temp_path.replace(path)
 
 
 def main():
@@ -103,52 +121,55 @@ def main():
         print("The question bank is empty.")
         return
 
-    print(f"Loaded {len(questions)} questions.")
-
     report = load_report(report_path)
-    done = {item["question_id"]: item for item in report}
+    position = {item["question_id"]: i for i, item in enumerate(report)}
+
+    todo = [
+        question for question in questions
+        if question.question_id not in position
+        or report[position[question.question_id]].get("question_snapshot") != question.model_dump()
+    ]
+
+    print(f"Loaded {len(questions)} questions, {len(todo)} to check.")
 
     llm = get_verifier_llm()
     checked_now = 0
 
-    for question in questions:
-        old_result = done.get(question.question_id)
-        current_snapshot = question.model_dump()
+    try:
+        for question in todo:
+            try:
+                new_result = verify_question(question, llm)
+            except Exception as error:
+                print(f"  failed {question.question_id}: {error}")
 
-        if old_result and old_result.get("question_snapshot") == current_snapshot:
-            continue
+                if "402" in str(error):
+                    print("No credits left (402). Stopping; run again later to continue.")
+                    break
 
-        print(f"Checking {question.question_id} ...")
+                continue
 
-        try:
-            new_result = verify_question(question, llm)
-        except Exception as error:
-            print(f"  failed: {error}")
-            continue
+            if question.question_id in position:
+                report[position[question.question_id]] = new_result
+            else:
+                position[question.question_id] = len(report)
+                report.append(new_result)
 
-        if old_result:
-            report[report.index(old_result)] = new_result
-        else:
-            report.append(new_result)
+            checked_now += 1
 
-        done[question.question_id] = new_result
-        checked_now += 1
+            if checked_now % SAVE_EVERY == 0:
+                save_report(report, report_path)
+                print(f"{checked_now} / {len(todo)} checked")
+    except KeyboardInterrupt:
+        print("\nStopped. Saving what was checked ...")
+    finally:
         save_report(report, report_path)
 
     flagged = [item for item in report if item["status"] == "review"]
 
     print(
-        f"\nChecked {checked_now} questions in this run, "
-        f"{len(flagged)} need review in total:\n"
+        f"\nChecked {checked_now} questions in this run. "
+        f"{len(flagged)} of {len(report)} need review. Report: {report_path}"
     )
-
-    for item in flagged:
-        print(
-            f"{item['question_id']}: key says {item['key']}, "
-            f"LLM chose {item['llm_answer']}"
-            f"{' (ambiguous)' if item['ambiguous'] else ''}"
-        )
-        print(f"    {item['reason']}")
 
 
 if __name__ == "__main__":

@@ -1,13 +1,21 @@
 """Map free-text skill names (from a CV or a job description) to concepts."""
 
+import hashlib
 import re
+from pathlib import Path
+
 import networkx as nx
+import numpy as np
+
 from module3.schemas import ConceptMatch
 
 SEMANTIC_THRESHOLD = 0.80
 
 _SEMANTIC_CACHE_KEY = "_semantic_label_embeddings"
 _QUERY_CACHE_KEY = "_semantic_query_results"
+
+# Label embeddings are saved here, so they are computed once, not on every start.
+EMBEDDING_CACHE_DIR = Path(__file__).resolve().parent / "data" / ".cache"
 
 def _normalize(text: str) -> str:
     text = re.sub(r"[^\w\s/+#.-]", " ", text.casefold())
@@ -143,6 +151,41 @@ def _semantic_match(graph: nx.DiGraph, text: str) -> ConceptMatch:
     return results[key].model_copy(update={"query": text})
 
 
+def _to_numpy(embeddings) -> np.ndarray:
+    if hasattr(embeddings, "detach"):
+        embeddings = embeddings.detach().cpu().numpy()
+    return np.asarray(embeddings, dtype=np.float32)
+
+
+def _label_embeddings(labels: list[str]) -> np.ndarray:
+    """Embeddings for all labels, read from disk when the labels have not changed."""
+
+    from module2.semantic_matcher import MODEL_NAME, encode_texts
+
+    digest = hashlib.sha256("\n".join([MODEL_NAME, *labels]).encode("utf-8")).hexdigest()[:16]
+    path = EMBEDDING_CACHE_DIR / f"label_embeddings_{digest}.npy"
+
+    if path.is_file():
+        try:
+            embeddings = np.load(path)
+            if embeddings.shape[0] == len(labels):
+                return embeddings
+        except (OSError, ValueError):
+            pass
+
+    embeddings = _to_numpy(encode_texts(labels))
+
+    try:
+        EMBEDDING_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        temp_path = path.with_suffix(".tmp.npy")
+        np.save(temp_path, embeddings)
+        temp_path.replace(path)
+    except OSError:
+        pass
+
+    return embeddings
+
+
 def _compute_semantic_match(graph: nx.DiGraph, text: str) -> ConceptMatch:
     from module2.semantic_matcher import encode_texts
 
@@ -159,14 +202,12 @@ def _compute_semantic_match(graph: nx.DiGraph, text: str) -> ConceptMatch:
                 labels.append(label)
                 owners.append(concept_id)
 
-        label_embeddings = encode_texts(labels)
-
-        cached = (owners, label_embeddings)
+        cached = (owners, _label_embeddings(labels))
         graph.graph[_SEMANTIC_CACHE_KEY] = cached
 
     owners, label_embeddings = cached
 
-    query_embedding = encode_texts([text])[0]
+    query_embedding = _to_numpy(encode_texts([text]))[0]
 
     similarities = (label_embeddings @ query_embedding).tolist()
 

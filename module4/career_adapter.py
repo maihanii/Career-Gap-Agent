@@ -18,13 +18,17 @@ def _esco_map() -> dict[str, str]:
         return json.load(file)["map"]
 
 
-def to_graph_vocabulary(names: list[str]) -> list[str]:
-    """Keep only requirements that are knowledge-graph concepts, named as in the graph.
+# Hand-written concepts have prerequisites, resources and questions; ESCO
+# concepts (category "esco") were added from ESCO phrases to cover every career.
+ESCO_CATEGORY = "esco"
+MIN_CURATED_CONCEPTS = 3  # same as MIN_GRAPH_CONCEPTS in module2/career_discovery_agent.py
+
+
+def graph_concepts(names: list[str]) -> list:
+    """The knowledge-graph concepts for requirement names, in order.
 
     ESCO phrases are mapped first ("use databases" -> "SQL"), then exact
-    names and aliases are checked. Everything else is dropped: long ESCO
-    duties like "interpret current data" never appear word for word in a CV,
-    so keeping them would turn almost every requirement into a fake gap.
+    names and aliases are checked. Names that match no concept are dropped.
     """
 
     graph = get_graph()
@@ -41,9 +45,29 @@ def to_graph_vocabulary(names: list[str]) -> list[str]:
             concept = get_concept(graph, match.concept_id) if match.concept_id else None
 
         if concept is not None:
-            result.append(concept.name)
+            result.append(concept)
 
     return result
+
+
+def to_graph_vocabulary(names: list[str]) -> list[str]:
+    """Keep only requirements that are knowledge-graph concepts, named as in the graph."""
+
+    return [concept.name for concept in graph_concepts(names)]
+
+
+def _uses_curated_only(concepts: list) -> bool:
+    """True when the hand-written concepts alone describe the career.
+
+    Long ESCO duties like "interpret current data" never appear word for word
+    in a CV, so for careers the hand-written graph already covers (Data & AI,
+    software) they would only add gaps nobody can prove or test. ESCO concepts
+    are used for the careers the hand-written graph does not cover.
+    """
+
+    curated = {c.concept_id for c in concepts if c.category != ESCO_CATEGORY}
+
+    return len(curated) >= MIN_CURATED_CONCEPTS
 
 
 def _get(career, key, default=None):
@@ -84,12 +108,22 @@ def job_from_career(career) -> JobRequirements:
     preferred = list(_get(career, "optional_skills") or [])
     preferred += list(_get(career, "optional_knowledge") or [])
 
-    required_skills = normalize_skills(to_graph_vocabulary(required))
+    required_concepts = graph_concepts(required)
+    curated_only = _uses_curated_only(required_concepts)
+
+    def names(concepts: list) -> list[str]:
+        return [
+            concept.name
+            for concept in concepts
+            if not curated_only or concept.category != ESCO_CATEGORY
+        ]
+
+    required_skills = normalize_skills(names(required_concepts))
     required_keys = {skill.casefold() for skill in required_skills}
 
     preferred_skills = [
         skill
-        for skill in normalize_skills(to_graph_vocabulary(preferred))
+        for skill in normalize_skills(names(graph_concepts(preferred)))
         if skill.casefold() not in required_keys
     ]
 
