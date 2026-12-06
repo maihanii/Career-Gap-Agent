@@ -372,12 +372,16 @@ with st.sidebar:
     st.caption("Career data: ESCO, European Commission.")
 
 
+# The message box is always created, even when empty, so the tabs below
+# keep the same position and Streamlit does not jump back to the first tab.
+messages = st.container()
+
 if state.flash:
-    st.success(state.flash)
+    messages.success(state.flash)
     state.flash = None
 
 if state.flash_error:
-    st.error(state.flash_error)
+    messages.error(state.flash_error)
     state.flash_error = None
 
 tabs = st.tabs([
@@ -520,11 +524,12 @@ with tabs[3]:
             with st.expander("Gap analysis behind this assessment"):
                 show_analysis(state.analysis)
 
-        if state.last_correct is not None:
-            if state.last_correct:
-                st.success("✅ Correct")
-            else:
-                st.error("❌ Not quite")
+        if state.last_correct == "skipped":
+            st.info("➖ Skipped: counted as not known yet")
+        elif state.last_correct is True:
+            st.success("✅ Correct")
+        elif state.last_correct is False:
+            st.error("❌ Wrong")
 
         question = state.question
 
@@ -551,7 +556,7 @@ with tabs[3]:
                 )
 
                 if result:
-                    state.last_correct = result["correct"]
+                    state.last_correct = "skipped" if choice == DONT_KNOW else result["correct"]
                     state.question = result["question"]
 
                     if "report" in result:

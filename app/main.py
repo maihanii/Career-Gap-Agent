@@ -147,6 +147,13 @@ def readiness(warm: bool = False):
         get_model()
         load_all_career_embeddings()
 
+        # Build (or load) the saved label embeddings, so the first job
+        # analysis after a graph change does not wait for them.
+        from module3.concept_resolver import _compute_semantic_match
+        from module3.graph_store import get_graph
+
+        _compute_semantic_match(get_graph(), "warm up")
+
     ready = all(checks.values())
 
     return JSONResponse(
@@ -806,6 +813,11 @@ def orchestrator_run(cv_id: int, request: OrchestratorRunRequest):
     """
 
     trace = []
+
+    # The user chose a career or pasted a job: start that analysis now,
+    # even if a roadmap is already in progress.
+    if request.career_id or request.job_description:
+        trace += run_career_and_gap_agents(cv_id, request)
 
     for _ in range(5):  # safety limit: the pipeline has at most 4 automatic steps
         state = collect_state(cv_id)

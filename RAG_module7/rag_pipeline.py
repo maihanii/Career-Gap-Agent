@@ -31,6 +31,7 @@ def build_rag_context(cv_id: int, question: str) -> RAGResponse:
             if item.get("status") == "done"
         ]
 
+
         weak = {gap.casefold() for gap in memory.knowledge_gaps}
         current_skills = [
             skill for skill in memory.current_skills

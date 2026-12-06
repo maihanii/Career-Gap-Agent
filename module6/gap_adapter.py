@@ -182,7 +182,7 @@ def roadmap_inputs(
             continue
 
         if gap.gap_type == "weak" or gap.concept_id not in cleared:
-            known.pop(gap.concept_id, None)
+           known.pop(gap.concept_id, None)
 
     return gaps, known
 
