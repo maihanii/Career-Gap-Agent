@@ -116,7 +116,6 @@ def _split_into_groups(
     current_hours = 0.0
 
     for item in items:
-        # Close the phase only after it reaches the target capacity.
         if current and current_hours >= capacity:
             groups.append(current)
             current = []

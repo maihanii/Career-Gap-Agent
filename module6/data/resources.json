@@ -2139,6 +2139,16 @@
       "level": "beginner",
       "est_hours": 15.0,
       "type": "book"
+    },
+    {
+      "resource_id": "scikit-learn-beg",
+      "concept_id": "scikit_learn",
+      "title": "Getting Started with scikit-learn",
+      "url": "https://scikit-learn.org/stable/getting_started.html",
+      "provider": "scikit-learn",
+      "level": "beginner",
+      "est_hours": 4.0,
+      "type": "docs"
     }
   ]
 }

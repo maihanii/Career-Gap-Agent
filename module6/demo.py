@@ -86,7 +86,6 @@ def build_roadmap(cv_id: int, job_description: str, hours_per_week: float = 8.0)
 
     result = analyze_job_gap(cv_id=cv_id, job_description=job_description)
 
-    # Same target selection as the API: missing skills, skills to verify, then prerequisites.
     targets = collect_assessment_targets(result)
     session = start_session(targets, cv_id=cv_id)
     report = None

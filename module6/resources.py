@@ -88,7 +88,7 @@ def select_resources(
             unique.append(resource)
 
     in_range = [r for r in unique if distance(r) == 0]
-    pool = in_range or unique  # use out-of-range resources only if nothing fits
+    pool = in_range or unique  
 
     best = sorted(pool, key=lambda r: (distance(r), LEVEL_ORDER[r.level], r.est_hours))
     best = best[:max_count]

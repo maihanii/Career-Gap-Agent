@@ -52,7 +52,6 @@ def _retrieve_learning_resources(query: str):
     def normalize_words(text):
         words = _tokenize(text) - stop_words
 
-        # Handle common word variations.
         if "preprocessing" in words:
             words.add("preprocess")
         if "preprocess" in words:
@@ -306,7 +305,6 @@ def retrieve_documents(
             target_career,
         )
     except Exception:
-        # Vector store or embedding model unavailable: answer without it.
         logger.warning("Career knowledge is unavailable.", exc_info=True)
         career_results = []
 

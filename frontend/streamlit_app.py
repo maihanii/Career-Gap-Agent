@@ -735,7 +735,15 @@ with tabs[6]:
                 st.json(nxt["state"])
 
         st.markdown("**Run the automatic steps** (stops when you are needed)")
-        career_id = st.text_input("Career id (optional: otherwise the best supported career is picked)")
+        found = [c for c in (state.careers or {}).get("recommendations", []) if c["assessment_supported"]]
+        titles = {c["career_id"]: c["title"].capitalize() for c in found}
+        career_id = st.selectbox(
+            "Career (optional: otherwise the best supported career is picked)",
+            [""] + list(titles),
+            format_func=lambda cid: titles.get(cid, "Let the system pick"),
+        )
+        if not found:
+            st.caption("Run **Find careers** in the Careers tab first to choose a career by name here.")
         job_text = st.text_area("Or a job description (optional)", height=100)
         hours = st.slider("Hours per week", 2, 40, 8, key="orchestrator_hours")
 

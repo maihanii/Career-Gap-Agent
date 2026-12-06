@@ -222,8 +222,7 @@ def replan(
         key = gap_key(graph, new_gap)
 
         if key in finished_keys:
-            # Marked done, but the reassessment shows it is still weak:
-            # plan it again instead of trusting the "done" mark.
+            
             reopened = {
                 item.skill.casefold()
                 for item in roadmap.all_items()

@@ -31,8 +31,6 @@ def build_rag_context(cv_id: int, question: str) -> RAGResponse:
             if item.get("status") == "done"
         ]
 
-        # The assessment wins over the CV: a skill the assessment found weak
-        # is not shown as a current skill, even if the CV lists it.
         weak = {gap.casefold() for gap in memory.knowledge_gaps}
         current_skills = [
             skill for skill in memory.current_skills
@@ -94,7 +92,11 @@ Rules:
 - Give a clear, practical answer.
 - Adapt explanations to the user's current skills and roadmap.
 - Do not invent facts or sources.
-- If the retrieved sources do not contain enough information, say so clearly.
+- If the retrieved sources do not contain enough information, say so clearly,
+  then answer from general knowledge and label that part as general knowledge.
+- If a term has several meanings, use the one that fits the user's target career,
+  skills and roadmap (for a data or AI learner, RAG means Retrieval-Augmented
+  Generation). If it is still unclear, say which meaning you used.
 - Treat graph prerequisites as hypotheses, not confirmed knowledge gaps.
 - Do not claim the user has a skill unless the memory supports it.
 - The assessment wins over the CV: a skill listed in Knowledge gaps is weak, even if the CV mentions it.

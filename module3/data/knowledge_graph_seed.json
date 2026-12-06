@@ -90918,6 +90918,17 @@
       "category": "esco",
       "level": 2,
       "aliases": []
+    },
+    {
+      "concept_id": "scikit_learn",
+      "name": "Scikit-learn",
+      "description": "Python library for classic machine learning: preprocessing, models and evaluation.",
+      "category": "ml",
+      "level": 3,
+      "aliases": [
+        "sklearn",
+        "scikit learn"
+      ]
     }
   ],
   "prerequisites": [
@@ -93019,6 +93030,21 @@
     {
       "concept_id": "esco_write_gemstone_grading_report",
       "requires_id": "esco_gemstone_grading_systems",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "scikit_learn",
+      "requires_id": "python",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "scikit_learn",
+      "requires_id": "machine_learning",
+      "strength": 1.0
+    },
+    {
+      "concept_id": "scikit_learn",
+      "requires_id": "numpy",
       "strength": 0.5
     }
   ]

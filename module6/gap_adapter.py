@@ -182,10 +182,7 @@ def roadmap_inputs(
             continue
 
         if gap.gap_type == "weak" or gap.concept_id not in cleared:
-            # The gap wins over what the CV claims.
             known.pop(gap.concept_id, None)
-        # A missing job skill that the assessment cleared stays known,
-        # so the roadmap skips it.
 
     return gaps, known
 
