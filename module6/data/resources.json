@@ -33,8 +33,8 @@
     {
       "resource_id": "pandas-beg",
       "concept_id": "pandas",
-      "title": "Getting Started Tutorials",
-      "url": "https://pandas.pydata.org/docs/getting_started/intro_tutorials/",
+      "title": "pandas: Getting started",
+      "url": "https://pandas.pydata.org/docs/getting_started/index.html",
       "provider": "pandas",
       "level": "beginner",
       "est_hours": 8.0,
@@ -193,8 +193,8 @@
     {
       "resource_id": "bayes-int",
       "concept_id": "bayesian_statistics",
-      "title": "Bayesian Statistics",
-      "url": "https://www.statlect.com/fundamentals-of-statistics/Bayesian-statistics",
+      "title": "Bayesian inference",
+      "url": "https://www.statlect.com/fundamentals-of-statistics/Bayesian-inference",
       "provider": "Statlect",
       "level": "intermediate",
       "est_hours": 8.0,
@@ -233,8 +233,8 @@
     {
       "resource_id": "feature-eng-int",
       "concept_id": "feature_engineering",
-      "title": "Feature Engineering",
-      "url": "https://developers.google.com/machine-learning/crash-course/feature-engineering",
+      "title": "Working with numerical data (ML Crash Course)",
+      "url": "https://developers.google.com/machine-learning/crash-course/numerical-data",
       "provider": "Google",
       "level": "intermediate",
       "est_hours": 5.0,
@@ -283,9 +283,9 @@
     {
       "resource_id": "neural-networks-int",
       "concept_id": "neural_networks",
-      "title": "Neural Networks",
-      "url": "https://www.deeplearning.ai/courses/neural-networks-and-deep-learning/",
-      "provider": "DeepLearning.AI",
+      "title": "Neural Networks and Deep Learning",
+      "url": "https://www.coursera.org/learn/neural-networks-deep-learning",
+      "provider": "DeepLearning.AI (Coursera)",
       "level": "intermediate",
       "est_hours": 10.0,
       "type": "course"
