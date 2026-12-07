@@ -525,7 +525,7 @@ with tabs[3]:
                 show_analysis(state.analysis)
 
         if state.last_correct == "skipped":
-            st.info("➖ Skipped: counted as not known yet")
+            st.info("➖ I don't know: counted as a gap")
         elif state.last_correct is True:
             st.success("✅ Correct")
         elif state.last_correct is False:

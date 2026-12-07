@@ -857,7 +857,7 @@ def title_in_summary(title, summary_texts):
     words = [
         word
         for word in re.findall(r"[a-z]+", (title or "").lower())
-        if len(word) > 2 and word not in {"and", "the", "for"}
+        if word not in {"and", "the", "for", "of", "in", "to", "a", "an", "or"}
     ]
     summary = " ".join(re.findall(r"[a-z]+", " ".join(summary_texts or []).lower()))
 
@@ -870,7 +870,7 @@ def title_in_summary(title, summary_texts):
         )
 
     return all(
-        re.search(r"\b" + re.escape(word[:5]), summary)
+        re.search(r"\b" + (re.escape(word) + r"\b" if len(word) <= 3 else re.escape(word[:5])), summary)
         for word in words
     )
 

@@ -36,8 +36,8 @@ An AI-powered career guidance system that analyzes CVs, recommends suitable care
    (it is not in git because of its size). `/careers` needs it; `/rag/ask` still works
    without it, using the knowledge base and the knowledge graph only.
 
-8. Put the assessment question bank at `module5/data/question_bank.json`
-   (or set `QUESTION_BANK_PATH` in `module1/.env`). Without it, `/gap` returns 503.
+8. The assessment question bank is included at `module5/data/question_bank.json`
+   (6,992 questions). To use another file, set `QUESTION_BANK_PATH` in `module1/.env`.
 
 ## Run
 
@@ -101,7 +101,7 @@ Fast tests (no embedding model, ChromaDB or LLM needed; uses a temporary SQLite 
 pytest -q
 ```
 
-Slow integration tests (need the embedding model, ChromaDB and the private question bank):
+Slow integration tests (need the embedding model, ChromaDB and the question bank):
 
 ```bash
 pytest -q -m integration

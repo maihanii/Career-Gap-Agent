@@ -93046,6 +93046,676 @@
       "concept_id": "scikit_learn",
       "requires_id": "numpy",
       "strength": 0.5
+    },
+    {
+      "concept_id": "esco_ajax",
+      "requires_id": "javascript",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_algorithms",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_android_mobile_operating_systems",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_assembly_computer_programming",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_augmented_reality",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_biostatistics",
+      "requires_id": "basic_probability",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_biostatistics",
+      "requires_id": "statistics",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_blockchain_applications_security_principles",
+      "requires_id": "cybersecurity_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_blockchain_components",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_blockchain_concept_application",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_blockchain_consensus_mechanisms",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_blockchain_design_patterns",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_blockchain_mining_principles",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_blockchain_platforms",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_blockchain_signature_schemes",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_business_analytics",
+      "requires_id": "statistics",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_business_analytics",
+      "requires_id": "data_visualization",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_c",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_c_2",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_cloud_monitoring_and_reporting",
+      "requires_id": "cloud_computing",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_cobol",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_coffeescript",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_computational_biology",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_computational_chemistry",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_computational_fluid_dynamics",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_computational_linguistics",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_computational_mechanics",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_computational_physics",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_computer_engineering",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_computer_forensics",
+      "requires_id": "cybersecurity_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_computer_graphics",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_computer_science",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_computer_simulation",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_computer_technology",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_computer_vision",
+      "requires_id": "machine_learning",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_computer_vision",
+      "requires_id": "linear_algebra",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_computer_vision",
+      "requires_id": "statistics",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_concepts_of_telecommunications",
+      "requires_id": "computer_networks",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_cryengine",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_cryptocurrency",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_analytics",
+      "requires_id": "statistics",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_analytics",
+      "requires_id": "data_cleaning",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_engineering",
+      "requires_id": "python",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_engineering",
+      "requires_id": "sql",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_engineering",
+      "requires_id": "database_design",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_extraction_transformation_and_loading_tools",
+      "requires_id": "data_cleaning",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_mining",
+      "requires_id": "statistics",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_mining",
+      "requires_id": "data_cleaning",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_mining_methods",
+      "requires_id": "data_cleaning",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_mining_methods",
+      "requires_id": "data_visualization",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_quality_assessment",
+      "requires_id": "data_cleaning",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_science",
+      "requires_id": "python",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_science",
+      "requires_id": "statistics",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_science",
+      "requires_id": "data_cleaning",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_security_principles",
+      "requires_id": "cybersecurity_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_storage",
+      "requires_id": "database_design",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_data_warehouse",
+      "requires_id": "database_design",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_database",
+      "requires_id": "database_design",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_database_quality_standards",
+      "requires_id": "database_design",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_decentralized_application_frameworks",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_decision_support_systems",
+      "requires_id": "data_cleaning",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_decision_support_systems",
+      "requires_id": "data_visualization",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_digital_twin_technology",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_distributed_computing",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_distributed_directory_information_services",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_distributed_ledger_technologies_consensus_protocols",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_distributed_ledger_technologies_vulnerabilities",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_distributed_ledger_technology",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_embedded_systems",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_empirical_analysis",
+      "requires_id": "statistics",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_erlang",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_frostbite_digital_game_creation_systems",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_game_theory",
+      "requires_id": "probability",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_groovy",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_healthcare_analytics",
+      "requires_id": "data_cleaning",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_healthcare_analytics",
+      "requires_id": "data_visualization",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_healthcare_analytics",
+      "requires_id": "statistics",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_healthcare_data_systems",
+      "requires_id": "database_design",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_healthcare_data_systems",
+      "requires_id": "sql",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_healthcare_data_systems",
+      "requires_id": "data_structures_algorithms",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_ict_architectural_frameworks",
+      "requires_id": "software_architecture",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_ict_communications_protocols",
+      "requires_id": "computer_networks",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_ict_networking_hardware",
+      "requires_id": "computer_networks",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_ict_project_management",
+      "requires_id": "sdlc",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_ict_project_management_methodologies",
+      "requires_id": "sdlc",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_ict_recovery_techniques",
+      "requires_id": "network_security",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_ict_security_legislation",
+      "requires_id": "cybersecurity_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_ict_security_standards",
+      "requires_id": "cybersecurity_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_ict_software_specifications",
+      "requires_id": "sdlc",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_ict_system_integration",
+      "requires_id": "software_architecture",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_image_recognition",
+      "requires_id": "machine_learning",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_image_recognition",
+      "requires_id": "python",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_information_confidentiality",
+      "requires_id": "cybersecurity_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_information_extraction",
+      "requires_id": "data_cleaning",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_information_extraction",
+      "requires_id": "data_visualization",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_information_security_strategy",
+      "requires_id": "cybersecurity_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_information_structure",
+      "requires_id": "data_structures_algorithms",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_integrated_development_environment_software",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_internet_of_things",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_javascript_framework",
+      "requires_id": "javascript",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_marketing_analytics",
+      "requires_id": "statistics",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_marketing_analytics",
+      "requires_id": "data_visualization",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_mathematical_economics",
+      "requires_id": "calculus",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_mathematical_economics",
+      "requires_id": "statistics",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_mathematical_modelling",
+      "requires_id": "calculus",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_mathematical_modelling",
+      "requires_id": "linear_algebra",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_monte_carlo_simulation",
+      "requires_id": "probability",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_monte_carlo_simulation",
+      "requires_id": "basic_probability",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_natural_language_processing",
+      "requires_id": "machine_learning",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_natural_language_processing",
+      "requires_id": "python",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_network_management_system_tools",
+      "requires_id": "computer_networks",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_objective_c",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_operational_research",
+      "requires_id": "statistics",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_pascal_computer_programming",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_penetration_testing_tool",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_penetration_testing_tool",
+      "requires_id": "cybersecurity_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_principles_of_artificial_intelligence",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_principles_of_artificial_intelligence",
+      "requires_id": "probability",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_principles_of_mechanical_engineering",
+      "requires_id": "calculus",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_principles_of_mechanical_engineering",
+      "requires_id": "linear_algebra",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_prolog_computer_programming",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_prototyping_development",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_quantitative_analysis",
+      "requires_id": "statistics",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_scientific_computing",
+      "requires_id": "python",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_scientific_modelling",
+      "requires_id": "python",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_scratch_computer_programming",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_smalltalk_computer_programming",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_smart_contract_programming_languages",
+      "requires_id": "programming_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_web_analytics",
+      "requires_id": "http_web_basics",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_web_analytics",
+      "requires_id": "statistics",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_web_application_security_threats",
+      "requires_id": "http_web_basics",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_web_application_security_threats",
+      "requires_id": "cybersecurity_fundamentals",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_webcms",
+      "requires_id": "html",
+      "strength": 0.5
+    },
+    {
+      "concept_id": "esco_webcms",
+      "requires_id": "http_web_basics",
+      "strength": 0.5
     }
   ]
 }

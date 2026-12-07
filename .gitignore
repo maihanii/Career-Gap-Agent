@@ -11,7 +11,6 @@ module2/chroma_db/
 module2/chroma_db_rebuilt/
 
 # Private assessment data
-module5/data/question_bank.json
 module5/data/question_review_report.json
 
 # Personal data: CV extraction output and uploaded CVs
@@ -23,3 +22,5 @@ module5/data/question_bank_draft.json
 
 # Saved label embeddings (rebuilt automatically)
 module3/data/.cache/
+module3/data/esco_prereq_draft.json
+module3/data/esco_prereq_draft.tmp
