@@ -1,5 +1,7 @@
+import hashlib
 import logging
 import re
+from pathlib import Path
 import numpy as np
 from functools import lru_cache
 
@@ -40,6 +42,63 @@ def _build_index_lookup():
     return lookup
 
 
+KB_CACHE_DIR = Path(__file__).resolve().parent / "data" / ".cache"
+# Same similarity range as career matching: below LOW is noise, above HIGH is a full match.
+SEMANTIC_LOW = 0.45
+SEMANTIC_HIGH = 0.75
+
+
+@lru_cache(maxsize=1)
+def knowledge_base_embeddings() -> np.ndarray:
+    """One embedding per knowledge base document, saved on disk until the documents change."""
+
+    from module2.semantic_matcher import MODEL_NAME
+
+    texts = [f"{d.title}. {d.content[:300]}" for d in load_knowledge_base()]
+    digest = hashlib.sha256("\n".join([MODEL_NAME, *texts]).encode("utf-8")).hexdigest()[:16]
+    path = KB_CACHE_DIR / f"kb_embeddings_{digest}.npy"
+
+    if path.is_file():
+        try:
+            embeddings = np.load(path)
+            if embeddings.shape[0] == len(texts):
+                return embeddings
+        except (OSError, ValueError):
+            pass
+
+    embeddings = encode_texts(texts)
+    if hasattr(embeddings, "detach"):
+        embeddings = embeddings.detach().float().cpu().numpy()
+    embeddings = np.asarray(embeddings, dtype=np.float32)
+
+    try:
+        KB_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        temp_path = path.with_suffix(".tmp.npy")
+        np.save(temp_path, embeddings)
+        temp_path.replace(path)
+    except OSError:
+        pass
+
+    return embeddings
+
+
+def _semantic_scores(query: str):
+    """0..1 per document by meaning, or None when the model is unavailable."""
+
+    try:
+        documents = knowledge_base_embeddings()
+        vector = encode_texts([query])
+        if hasattr(vector, "detach"):
+            vector = vector.detach().float().cpu().numpy()
+        vector = np.asarray(vector, dtype=np.float32)[0]
+    except Exception:
+        logger.warning("Semantic knowledge base search is unavailable.", exc_info=True)
+        return None
+
+    similarities = documents @ vector
+    return np.clip((similarities - SEMANTIC_LOW) / (SEMANTIC_HIGH - SEMANTIC_LOW), 0.0, 1.0)
+
+
 def _retrieve_learning_resources(query: str):
     stop_words = {
         "what", "how", "why", "when", "where",
@@ -61,28 +120,36 @@ def _retrieve_learning_resources(query: str):
         return words
 
     query_words = normalize_words(query)
+    semantic = _semantic_scores(query)
 
-    if not query_words:
+    if not query_words and semantic is None:
         return []
 
     results = []
 
-    for document in load_knowledge_base():
+    for position, document in enumerate(load_knowledge_base()):
         title_words = normalize_words(document.title)
         content_words = normalize_words(document.content)
         skill_words = normalize_words(
             " ".join(document.metadata.get("skills", []))
         )
 
-        title_score = len(query_words & title_words) / len(query_words)
-        skill_score = len(query_words & skill_words) / len(query_words)
-        content_score = len(query_words & content_words) / len(query_words)
+        score = 0.0
 
-        score = (
-            0.5 * title_score
-            + 0.3 * skill_score
-            + 0.2 * content_score
-        )
+        if query_words:
+            title_score = len(query_words & title_words) / len(query_words)
+            skill_score = len(query_words & skill_words) / len(query_words)
+            content_score = len(query_words & content_words) / len(query_words)
+
+            score = (
+                0.5 * title_score
+                + 0.3 * skill_score
+                + 0.2 * content_score
+            )
+
+        # Hybrid: the words match, or the meaning matches, whichever is stronger.
+        if semantic is not None:
+            score = max(score, float(semantic[position]))
 
         if score > 0:
             results.append((
