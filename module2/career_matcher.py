@@ -181,24 +181,6 @@ def contains_phrase(text, phrase):
     )
 
 
-def get_skill_name_and_weight(skill):
-    if isinstance(skill, str):
-        return skill.strip(), 1
-
-    name = get_value(skill, "name", "")
-    weight = get_value(skill, "weight", 1)
-
-    if not isinstance(name, str):
-        return "", 1
-
-    try:
-        weight = max(1, min(5, int(weight)))
-    except (TypeError, ValueError):
-        weight = 1
-
-    return name.strip(), weight
-
-
 def get_project_text(project):
     parts = [
         get_value(project, "name", ""),
@@ -694,29 +676,9 @@ def get_skill_score(
         evidence_thresholds,
     ) = build_skill_evidence(user_embeddings)
 
-    required_weights = {}
-
-    for item in (
-        get_value(career, "required_skills", []) or []
-    ):
-        name, weight = get_skill_name_and_weight(item)
-
-        normalized = normalize_skill_name(name)
-
-        if normalized:
-            required_weights[normalized] = (
-                required_weights.get(normalized, 0)
-                + weight
-            )
-
+    # Every skill counts once; generic skills are reduced later.
     required_skills = [
-        (
-            skill,
-            required_weights.get(
-                normalize_skill_name(skill),
-                1,
-            ),
-        )
+        (skill, 1)
         for skill in required_docs
     ]
 

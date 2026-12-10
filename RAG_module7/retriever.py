@@ -46,7 +46,8 @@ def _retrieve_learning_resources(query: str):
         "is", "are", "the", "a", "an", "and",
         "or", "of", "to", "in", "for", "with",
         "do", "does", "i", "we", "you", "it",
-        "between", "should", "can"
+        "between", "should", "can", "learn", "become", "job", "career",
+        "about", "my", "me", "need", "next", "after", "before"
     }
 
     def normalize_words(text):
