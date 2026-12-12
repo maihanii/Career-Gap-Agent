@@ -48,13 +48,24 @@ SEMANTIC_LOW = 0.45
 SEMANTIC_HIGH = 0.75
 
 
+KB_EMBED_CHARS = 100   # title + first 100 characters of content
+KB_EMBED_CHUNK = 256   # documents per saved chunk
+
+
 @lru_cache(maxsize=1)
 def knowledge_base_embeddings() -> np.ndarray:
-    """One embedding per knowledge base document, saved on disk until the documents change."""
+    """One embedding per knowledge base document, saved on disk until the documents change.
+
+    Documents are embedded in chunks and each chunk is saved,
+    so a stopped run continues where it stopped.
+    """
+
+    import shutil
+    import time
 
     from module2.semantic_matcher import MODEL_NAME
 
-    texts = [f"{d.title}. {d.content[:300]}" for d in load_knowledge_base()]
+    texts = [f"{d.title}. {d.content[:KB_EMBED_CHARS]}" for d in load_knowledge_base()]
     digest = hashlib.sha256("\n".join([MODEL_NAME, *texts]).encode("utf-8")).hexdigest()[:16]
     path = KB_CACHE_DIR / f"kb_embeddings_{digest}.npy"
 
@@ -66,18 +77,47 @@ def knowledge_base_embeddings() -> np.ndarray:
         except (OSError, ValueError):
             pass
 
-    embeddings = encode_texts(texts)
-    if hasattr(embeddings, "detach"):
-        embeddings = embeddings.detach().float().cpu().numpy()
-    embeddings = np.asarray(embeddings, dtype=np.float32)
+    parts_dir = KB_CACHE_DIR / f"parts_{digest}"
+    parts_dir.mkdir(parents=True, exist_ok=True)
 
-    try:
-        KB_CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        temp_path = path.with_suffix(".tmp.npy")
-        np.save(temp_path, embeddings)
-        temp_path.replace(path)
-    except OSError:
-        pass
+    started = time.time()
+    embedded_now = 0
+    parts = []
+
+    for start in range(0, len(texts), KB_EMBED_CHUNK):
+        chunk = texts[start:start + KB_EMBED_CHUNK]
+        part_path = parts_dir / f"{start:06d}.npy"
+
+        if part_path.is_file():
+            parts.append(np.load(part_path))
+            continue
+
+        part = encode_texts(chunk)
+        if hasattr(part, "detach"):
+            part = part.detach().float().cpu().numpy()
+        part = np.asarray(part, dtype=np.float32)
+
+        temp_path = parts_dir / f"{start:06d}.tmp.npy"
+        np.save(temp_path, part)
+        temp_path.replace(part_path)
+        parts.append(part)
+
+        embedded_now += len(chunk)
+        finished = start + len(chunk)
+        elapsed = time.time() - started
+        minutes_left = (len(texts) - finished) / (embedded_now / elapsed) / 60
+        print(
+            f"KB embeddings: {finished}/{len(texts)} "
+            f"({elapsed / 60:.1f} min so far, about {minutes_left:.0f} min left)",
+            flush=True,
+        )
+
+    embeddings = np.vstack(parts)
+
+    temp_path = path.with_suffix(".tmp.npy")
+    np.save(temp_path, embeddings)
+    temp_path.replace(path)
+    shutil.rmtree(parts_dir, ignore_errors=True)
 
     return embeddings
 
