@@ -72,15 +72,13 @@ def mark_progress(
             if completed_skill.casefold() != item.skill.casefold()
         ]
 
-    # Save memory only when the roadmap belongs to a CV.
     if roadmap.cv_id is not None:
         memory = get_memory(roadmap.cv_id) or UserMemory(
             cv_id=roadmap.cv_id,
             target_career=roadmap.target_career,
         )
 
-        # added_to_skills: True only if the roadmap (not the CV) added this skill
-        # to current_skills, so undoing it never removes a skill the CV shows.
+       
         added = memory.roadmap_progress.get(item.key, {}).get("added_to_skills", False)
         known = {skill.casefold() for skill in memory.current_skills}
 

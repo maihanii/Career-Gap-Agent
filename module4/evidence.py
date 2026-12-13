@@ -80,7 +80,6 @@ def build_skill_evidence(extracted_data: dict, graph: nx.DiGraph) -> dict[str, S
     for skill in _strings(extracted_data.get("skills")) + _strings(extracted_data.get("all_skills")):
         book.record(skill, EvidenceLevel.CLAIMED_ONLY, "Skills list")
 
-    # Skills outside the graph can only be found in text by their own name.
     free_skills = [(i.skill, k) for k, i in book.items.items() if i.concept_id is None]
 
     for project in extracted_data.get("projects") or []:

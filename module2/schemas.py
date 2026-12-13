@@ -50,8 +50,6 @@ class CareerMatchResult(BaseModel):
 
     explanation: str = ""
 
-    # True when the knowledge graph covers this career, so the skills
-    # assessment and the learning roadmap can be used for it.
     assessment_supported: bool = False
 
 class CareerDiscoveryResponse(BaseModel):

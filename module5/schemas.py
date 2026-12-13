@@ -9,7 +9,6 @@ class Question(BaseModel):
     question_id: str
     concept_id: str
     text: str
-    # At most 4 options: the verifier and the generator use the letters A-D.
     options: list[str] = Field(min_length=2, max_length=4)
     correct_index: int = Field(ge=0)
     difficulty: int = Field(default=1, ge=1, le=5)

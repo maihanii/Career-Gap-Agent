@@ -94,7 +94,6 @@ def get_learning_order(graph: nx.DiGraph, target_ids: list[str]) -> list[str]:
 
     subgraph = graph.subgraph(wanted)
 
-    # Edges point from a concept to its prerequisite, so reverse the order.
     order = list(nx.lexicographical_topological_sort(subgraph))
     order.reverse()
 

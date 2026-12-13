@@ -372,8 +372,6 @@ with st.sidebar:
     st.caption("Career data: ESCO, European Commission.")
 
 
-# The message box is always created, even when empty, so the tabs below
-# keep the same position and Streamlit does not jump back to the first tab.
 messages = st.container()
 
 if state.flash:

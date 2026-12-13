@@ -87,8 +87,7 @@ def build_report(
             else:
                 untested.add(candidate.concept_name)
 
-    # Concepts that were tested but belong to no hypothesis
-    # (for example a missing job skill like SQL with no prerequisites).
+  
     reported = {h.concept_id for h in hypotheses} | {
         c.concept_id for h in hypotheses for c in h.candidates
     }

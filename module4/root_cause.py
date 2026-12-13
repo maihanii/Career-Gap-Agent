@@ -192,15 +192,12 @@ def collect_assessment_targets(result) -> list[str]:
         if concept_id and concept_id in graph and concept_id not in targets:
             targets.append(concept_id)
 
-    # First: skills required by the job but missing from the CV.
     for gap in result.skill_gaps:
         add(gap.concept_id)
 
-    # Second: skills mentioned in the CV but needing verification.
     for skill in result.skills_to_verify:
         add(skill_key(graph, skill)[1])
 
-    # Third: prerequisites that may explain the gaps.
     for concept_id, _, _ in collect_concepts_to_assess(
         result.root_cause_hypotheses
     ):

@@ -578,7 +578,6 @@ def match_skill_group(
     missing = []
     earned_weight = 0.0
 
-    # Calculate semantic similarities only when possible.
     similarities = None
 
     if (
@@ -596,13 +595,11 @@ def match_skill_group(
     ):
         normalized_skill = normalize_skill_name(skill)
 
-        # Exact matching must work even without embeddings.
         if normalized_skill and normalized_skill in exact_skill_keys:
             matched.append(skill)
             earned_weight += eff_weight
             continue
 
-        # No semantic evidence available.
         if similarities is None:
             missing.append(skill)
             continue

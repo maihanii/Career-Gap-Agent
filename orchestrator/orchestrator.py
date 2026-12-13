@@ -101,7 +101,7 @@ class UserState(BaseModel):
 
     cv_id: int
     has_cv: bool = False
-    target_career: str | None = None  # from memory
+    target_career: str | None = None 
 
     # Latest assessment flow
     flow_id: str | None = None
@@ -138,7 +138,6 @@ def decide(state: UserState) -> Decision:
 
     cv_id = state.cv_id
 
-    # 1. No profile yet.
     if not state.has_cv:
         return Decision(
             agent=Agent.PROFILE,
@@ -149,7 +148,6 @@ def decide(state: UserState) -> Decision:
             needs_user_input=True,
         )
 
-    # 2. Profile exists, nothing analyzed yet.
     if state.flow_id is None:
         return Decision(
             agent=Agent.CAREER,
@@ -160,7 +158,6 @@ def decide(state: UserState) -> Decision:
             needs_user_input=False,
         )
 
-    # 3. An assessment is still running.
     if not state.flow_finished:
         return Decision(
             agent=Agent.ASSESSMENT,
@@ -172,7 +169,6 @@ def decide(state: UserState) -> Decision:
             flow_id=state.flow_id,
         )
 
-    # 4. A finished assessment has not been turned into a roadmap yet.
     if state.flow_roadmap_version is None:
         if state.flow_kind != "reassessment":
             return Decision(
@@ -196,7 +192,6 @@ def decide(state: UserState) -> Decision:
                 flow_id=state.flow_id,
             )
 
-    # 5. No roadmap at all.
     if state.roadmap_version is None:
         return Decision(
             agent=Agent.CAREER,
@@ -209,7 +204,6 @@ def decide(state: UserState) -> Decision:
 
     percent = state.completion_percent
 
-    # 6. Nothing left to learn: every roadmap skill is confirmed.
     if state.roadmap_items == 0:
         return Decision(
             agent=Agent.DONE,
@@ -220,7 +214,6 @@ def decide(state: UserState) -> Decision:
             needs_user_input=True,
         )
 
-    # 7. Everything learned, or half learned since the first assessment.
     if percent >= 100 or (
         percent >= REASSESS_AT_PERCENT and state.flow_kind != "reassessment"
     ):
@@ -236,7 +229,6 @@ def decide(state: UserState) -> Decision:
             needs_user_input=True,
         )
 
-    # 8. Keep learning.
     action = f"Keep learning: {state.next_item}" if state.next_item else "Keep learning"
 
     return Decision(

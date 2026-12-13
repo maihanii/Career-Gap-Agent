@@ -73,7 +73,7 @@ def next_question(
         if question is not None:
             return question
 
-        session.queue.pop(0)  # nothing left to ask for this concept
+        session.queue.pop(0) 
 
     session.finished = True
 
@@ -88,12 +88,10 @@ def _update_queue(
     bank: QuestionBankData,
 ) -> None:
     if decision == GapStatus.REJECTED:
-        # The user knows this concept: skip everything it builds on.
         skipped = nx.descendants(graph, concept_id)
         session.queue = [c for c in session.queue if c not in skipped]
 
     elif decision == GapStatus.VALIDATED:
-        # Confirmed weakness: look at its direct prerequisites first.
         available = {q.concept_id for q in bank.questions}
 
         first = [

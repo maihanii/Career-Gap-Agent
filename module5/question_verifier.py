@@ -42,7 +42,7 @@ def get_report_path() -> Path:
 
 
 def get_verifier_llm():
-    import module1.llm_setup  # noqa: F401  (loads module1/.env)
+    import module1.llm_setup  
     from langchain_openai import ChatOpenAI
 
     return ChatOpenAI(

@@ -18,10 +18,8 @@ def _esco_map() -> dict[str, str]:
         return json.load(file)["map"]
 
 
-# Hand-written concepts have prerequisites, resources and questions; ESCO
-# concepts (category "esco") were added from ESCO phrases to cover every career.
 ESCO_CATEGORY = "esco"
-MIN_CURATED_CONCEPTS = 3  # same as MIN_GRAPH_CONCEPTS in module2/career_discovery_agent.py
+MIN_CURATED_CONCEPTS = 3  
 
 
 def graph_concepts(names: list[str]) -> list:

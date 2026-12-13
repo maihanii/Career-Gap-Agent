@@ -44,9 +44,7 @@ class Flow(BaseModel):
     cv_id: int
     analysis: GapAnalysisResult
     session: AssessmentSession
-    # "gap": started by /gap or /gap/career; "reassessment": started by /roadmaps/{cv_id}/reassess
     kind: Literal["gap", "reassessment"] = "gap"
-    # Version of the roadmap this flow produced (None = not turned into a roadmap yet)
     roadmap_version: int | None = None
 
 
@@ -81,7 +79,6 @@ def http_errors():
         raise HTTPException(status_code=503, detail=str(error)) from error
 
     except ValueError as error:
-        # "CV with ID ... was not found." -> 404; any other invalid input -> 422.
         status_code = 404 if "not found" in str(error).casefold() else 422
         raise HTTPException(status_code=status_code, detail=str(error)) from error
 
@@ -147,8 +144,7 @@ def readiness(warm: bool = False):
         get_model()
         load_all_career_embeddings()
 
-        # Build (or load) the saved label embeddings, so the first job
-        # analysis after a graph change does not wait for them.
+
         from module3.concept_resolver import _compute_semantic_match
         from module3.graph_store import get_graph
 
@@ -210,8 +206,6 @@ def start_flow(cv_id: int, analysis: GapAnalysisResult) -> dict:
     if analysis.job_title:
         memory.target_career = analysis.job_title
 
-    # Add the CV skills, but keep skills already remembered
-    # (for example, skills the user finished in the roadmap).
     memory.current_skills = merge_skills(
         memory.current_skills,
         [item.skill for item in analysis.skill_evidence],
@@ -230,7 +224,6 @@ def start_flow(cv_id: int, analysis: GapAnalysisResult) -> dict:
     flow_id = uuid.uuid4().hex
     flow = Flow(cv_id=cv_id, analysis=analysis, session=session)
 
-    # Memory, event and flow are saved together: all or nothing.
     with Session(get_engine()) as db:
         save_memory(memory, db)
         add_memory_event(event, db)
@@ -291,7 +284,6 @@ def gap_from_career(request: CareerGapRequest):
     if career is None:
         raise HTTPException(status_code=404, detail="Unknown career_id.")
 
-    # Same rule as /careers (assessment_supported), so the two never disagree.
     if not is_assessment_supported(career):
         raise HTTPException(
             status_code=409,
@@ -362,7 +354,6 @@ def answer(flow_id: str, request: AnswerRequest):
             else "assessment_completed"
         )
 
-        # Knowledge confidence per concept, and how it changed since the last assessment.
         confidence = {
             result.concept_name: result.confidence
             for result in flow.session.results.values()
@@ -408,8 +399,7 @@ def answer(flow_id: str, request: AnswerRequest):
             },
         )
 
-        # The finished flow, the memory and the event are saved together:
-        # either all of them are stored or none of them.
+       
         with Session(get_engine()) as session:
             save_flow(flow_id, flow.cv_id, flow.model_dump(mode="json"), session)
             save_memory(memory, session)
@@ -481,7 +471,6 @@ def roadmap(flow_id: str, request: RoadmapRequest):
             completed_skills=previous.completed_skills if previous else None,
         )
 
-    # Keep the progress the user already made on the same skills.
     if previous is not None:
         old_status = {item.key: item.status for item in previous.all_items()}
 
@@ -706,11 +695,6 @@ async def ask_rag(request: RAGRequest):
         )
 
 
-# ---------------------------------------------------------------------------
-# Agent orchestrator (Milestone 11) - see orchestrator/orchestrator.py
-# ---------------------------------------------------------------------------
-
-
 @app.get("/orchestrator/agents")
 def orchestrator_agents():
     """The system's agents, services and storage (module, entry point, responsibility)."""
@@ -736,8 +720,6 @@ def orchestrator_next(cv_id: int):
 
 
 class OrchestratorRunRequest(BaseModel):
-    # Optional: analyze this career, or this job description, instead of
-    # letting career_discovery_agent pick the best supported career.
     career_id: str | None = None
     job_description: str | None = Field(default=None, min_length=20, max_length=20_000)
     hours_per_week: float = Field(default=8.0, gt=0, le=80)
@@ -814,12 +796,10 @@ def orchestrator_run(cv_id: int, request: OrchestratorRunRequest):
 
     trace = []
 
-    # The user chose a career or pasted a job: start that analysis now,
-    # even if a roadmap is already in progress.
     if request.career_id or request.job_description:
         trace += run_career_and_gap_agents(cv_id, request)
 
-    for _ in range(5):  # safety limit: the pipeline has at most 4 automatic steps
+    for _ in range(5):  
         state = collect_state(cv_id)
         decision = decide(state)
 

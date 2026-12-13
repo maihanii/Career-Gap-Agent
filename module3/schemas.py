@@ -25,7 +25,7 @@ class ConceptMatch(BaseModel):
     query: str
     concept_id: str | None = None
     concept_name: str | None = None
-    method: str = "none"  # "exact" | "alias" | "semantic" | "none"
+    method: str = "none"  
     score: float = Field(default=0.0, ge=0, le=1)
 
 class RootCauseCandidate(BaseModel):
@@ -39,5 +39,5 @@ class RootCauseCandidate(BaseModel):
     concept_id: str
     concept_name: str
     depth: int = Field(ge=1)
-    path: list[str] = Field(default_factory=list)  # concept ids, source -> candidate
+    path: list[str] = Field(default_factory=list)  
     path_names: list[str] = Field(default_factory=list)

@@ -14,7 +14,6 @@ SEMANTIC_THRESHOLD = 0.80
 _SEMANTIC_CACHE_KEY = "_semantic_label_embeddings"
 _QUERY_CACHE_KEY = "_semantic_query_results"
 
-# Label embeddings are saved here, so they are computed once, not on every start.
 EMBEDDING_CACHE_DIR = Path(__file__).resolve().parent / "data" / ".cache"
 
 def _normalize(text: str) -> str:

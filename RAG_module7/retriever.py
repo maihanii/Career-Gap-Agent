@@ -43,7 +43,7 @@ def _build_index_lookup():
 
 
 KB_CACHE_DIR = Path(__file__).resolve().parent / "data" / ".cache"
-# Same similarity range as career matching: below LOW is noise, above HIGH is a full match.
+
 SEMANTIC_LOW = 0.45
 SEMANTIC_HIGH = 0.75
 

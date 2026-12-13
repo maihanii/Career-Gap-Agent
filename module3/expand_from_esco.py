@@ -103,8 +103,6 @@ def expand(graph_data: dict, esco_map_file: dict, add_all: bool = False) -> tupl
 
     before = [title for title, phrases, _ in careers if len(covered(phrases)) >= MIN_CONCEPTS]
 
-    # Phrases of careers that already work (the Data & AI demo) are used last,
-    # so adding concepts for other careers changes those careers as little as possible.
     protected = {
         p.casefold()
         for title, phrases, _ in careers
@@ -119,7 +117,7 @@ def expand(graph_data: dict, esco_map_file: dict, add_all: bool = False) -> tupl
         for concept in current.concepts
         for label in [concept.name, *concept.aliases]
     }
-    new_concepts: dict[str, Concept] = {}  # phrase (casefold) -> concept
+    new_concepts: dict[str, Concept] = {}  
     new_map: dict[str, str] = {}
 
     for title, phrases, knowledge in careers:
@@ -138,7 +136,7 @@ def expand(graph_data: dict, esco_map_file: dict, add_all: bool = False) -> tupl
 
             key = phrase.casefold()
             if key in taken_labels:
-                continue  # the name is already a label of another concept
+                continue  
 
             concept = Concept(
                 concept_id=make_id(phrase, taken_ids),
